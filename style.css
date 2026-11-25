@@ -345,3 +345,27 @@ body{font-weight:400;line-height:1.8}
 .svc-link{display:block;margin:0 22px 20px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;font-weight:700;color:var(--wa-dark);text-decoration:none}
 .svc-link:hover{text-decoration:underline}
 @media (max-width:600px){.svc-link{margin:0 12px 14px;font-size:13.5px;padding-top:10px}}
+
+/* prices v3: same look as the brand price card */
+#prices .pkg-grid{grid-template-columns:1fr;max-width:760px;margin-inline:auto;gap:22px}
+#prices .pkg-hot{order:0}
+#prices .pkg{padding:18px 22px 16px;border:2px solid var(--line);border-radius:22px;background:#fff;box-shadow:none}
+#prices .pkg-hot{border:3px solid var(--gold);background:#FFFDF7}
+#prices .tag{inset-inline:auto;inset-inline-end:24px;top:-15px;margin:0;font-size:14px;padding:4px 16px;border:2px solid var(--gold)}
+#prices .pkg h4{text-align:start;font-size:26px;margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+#prices .pkg-sub{font-size:15px;font-weight:500;color:var(--muted)}
+#prices .pkg dl{margin-top:0;display:flex;gap:10px}
+#prices .pkg dl div{flex:1;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:var(--cream);border:0;border-radius:14px;padding:10px 4px 8px}
+#prices .pkg dt{font-size:15px;font-weight:600;color:var(--muted);line-height:1.3}
+#prices .pkg dt small{font-size:12px;font-weight:500}
+#prices .pkg dd{font-size:32px;line-height:1.2;color:var(--navy);display:flex;flex-direction:column;align-items:center}
+#prices .pkg dd::after{content:"دينار";font-size:13px;line-height:1.4}
+#prices .pkg .best{background:var(--navy)}
+#prices .pkg .best dt,#prices .pkg .best dd::after{color:#E6DCC4}
+#prices .pkg .best dd{color:var(--gold-bright)}
+#prices .notes{list-style:none;padding:0;max-width:760px;margin-top:24px}
+#prices .notes li{position:relative;padding-inline-start:20px}
+#prices .notes li::before{content:"";position:absolute;inset-inline-start:2px;top:.75em;width:8px;height:8px;border-radius:50%;background:var(--gold)}
+#prices .notes b{color:var(--navy)}
+@media (max-width:600px){#prices .pkg{padding:16px 14px 12px}#prices .pkg h4{font-size:22px}#prices .pkg dl{gap:7px}#prices .pkg dd{font-size:26px}#prices .pkg dt{font-size:13.5px}#prices .pkg dt small{font-size:11px;display:block}}
+#prices .pkg .tag{background:var(--navy);color:var(--gold-bright)}
