@@ -375,3 +375,8 @@ body{font-weight:400;line-height:1.8}
 #prices .notes b{color:var(--navy)}
 @media (max-width:600px){#prices .pkg{padding:16px 14px 12px}#prices .pkg h4{font-size:22px}#prices .pkg dl{gap:7px}#prices .pkg dd{font-size:26px}#prices .pkg dt{font-size:13.5px}#prices .pkg dt small{font-size:11px;display:block}}
 #prices .pkg .tag{background:var(--navy);color:var(--gold-bright)}
+
+/* end-of-year offer */
+.offer-card{display:block;max-width:420px;margin:0 auto 28px;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(13,50,100,.15)}
+.offer-card img{display:block;width:100%;height:auto}
+.old-price{color:#9aa3b2;font-size:.7em;font-weight:500;margin-inline-end:4px}
