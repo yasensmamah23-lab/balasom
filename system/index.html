@@ -175,14 +175,15 @@ function waNum(p) {
   else if (/^7\d{8}$/.test(d)) d = '962' + d;
   return d;
 }
-function waMsg(title, phone, text) {
-  modal(`<h3>${esc(title)}</h3>
+function waMsg(title, phone, text, warn, onGo) {
+  modal(`<h3>${esc(title)}</h3>${warn && warn.length ? `<div class="alert red" style="cursor:default"><span>⚠️</span><span><b>احكي مع الأهل تلفون قبل ما تبعت الرسالة.</b><br>بالتقرير: ${warn.map(esc).join('، ')}</span></div>` : ''}
     <label>الرقم</label><input id="wp" value="${esc(phone || '')}" inputmode="tel">
     <label>الرسالة (بتقدر تعدّلها)</label><textarea id="wt" style="min-height:200px">${esc(text)}</textarea>
     <div class="btns" style="margin-top:10px"><a class="btn wa" id="wgo" target="_blank" rel="noopener">فتح بالواتساب ↗</a>
     <button class="btn ghost" id="wcp">نسخ النص</button></div>`, (m, close) => {
     const upd = () => { m.querySelector('#wgo').href = 'https://wa.me/' + waNum(m.querySelector('#wp').value) + '?text=' + encodeURIComponent(m.querySelector('#wt').value) };
     m.querySelector('#wp').oninput = upd; m.querySelector('#wt').oninput = upd; upd();
+    m.querySelector('#wgo').addEventListener('click', () => { if (onGo) onGo() });
     m.querySelector('#wcp').onclick = () => { const t = m.querySelector('#wt'); t.select(); try { document.execCommand('copy'); toast('انسخ ✅') } catch (e) { } };
   });
 }
@@ -289,13 +290,14 @@ async function viewDash() {
       <div class="kpi navy"><div class="v">${d.leads} → ${d.converted}</div><div class="l">استفسارات ← حجوزات (${d.conv}%)</div></div>
       <div class="kpi green"><div class="v">${d.satisfaction == null ? '—' : d.satisfaction + '/5'}</div><div class="l">متوسط الرضا (${d.ratingsCount})</div></div>
     </div>
-    <div class="card"><h3 style="margin-top:0">الحالات الشغّالة</h3>${d.active.length ? d.active.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.svc)} — ${esc(c.staffName || 'بدون طاقم')}</div></div><span class="mut">لـ ${esc(c.endDate || '—')}</span></div>`).join('') : '<div class="mut">ما في حالات شغّالة</div>'}</div>
+    <div class="card"><h3 style="margin-top:0">الحالات الشغّالة</h3>${d.active.length ? d.active.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.svc)} — ${esc(c.staffName || 'بدون طاقم')} — لـ ${esc(c.endDate || '—')}</div></div><button class="btn wa sm" data-q="${esc(c.id)}">تقرير اليوم</button></div>`).join('') : '<div class="mut">ما في حالات شغّالة</div>'}</div>
     <div class="card"><h3 style="margin-top:0">الطاقم المتاح</h3>${d.availStaff.length ? d.availStaff.slice(0, 12).map(s => `<div class="item list-card" data-s="${esc(s.id)}"><div class="grow"><b>${esc(s.name)}</b><div class="mut">${esc(s.type)} — ${esc(s.area)} ${s.specialty ? '— ' + esc(s.specialty) : ''}</div></div></div>`).join('') + (d.availStaff.length > 12 ? `<div class="mut">و${d.availStaff.length - 12} غيرهم…</div>` : '') : '<div class="mut">ما في حدا متاح</div>'}</div>
     <div class="card"><h3 style="margin-top:0">مصدر الاستفسارات (والحجوزات)</h3>${d.bySourceAll.length ? d.bySourceAll.map(x => `<div style="margin:6px 0"><div class="row"><span class="grow">${esc(x.k)}</span><b>${x.n}</b><span class="pill green">${conv[x.k] || 0} حجز</span></div><div class="bar"><i style="width:${Math.round((conv[x.k] || 0) * 100 / x.n)}%"></i></div></div>`).join('') : '<div class="mut">ما في استفسارات هالشهر</div>'}</div>
     <div class="card"><h3 style="margin-top:0">أكثر خدمة</h3>${bars(d.topServices, d.topServices[0] && d.topServices[0].n)}</div>
     <div class="card"><h3 style="margin-top:0">أكثر منطقة</h3>${bars(d.topAreas, d.topAreas[0] && d.topAreas[0].n)}</div>`;
   $('#app').querySelectorAll('[data-c]').forEach(e => e.onclick = () => { if (e.dataset.c) { S.caseTab = 'sum'; go('case', e.dataset.c) } else if (e.dataset.s) go('staffOne', e.dataset.s) });
   $('#app').querySelectorAll('[data-s]:not([data-c])').forEach(e => e.onclick = () => go('staffOne', e.dataset.s));
+  $('#app').querySelectorAll('[data-q]').forEach(b => b.onclick = e => { e.stopPropagation(); quickDaily(b.dataset.q, b) });
 }
 
 /* ============ قائمة الحالات ============ */
@@ -486,7 +488,57 @@ function renderCase() {
 }
 const reload = async () => { CUR = await call('getCase', { id: CUR.c.id }); renderCase() };
 
+const RKEY = { eat: 'الأكل والشرب', meds: 'الأدوية اللي انعطت', move: 'الحركة والتقليب', skin: 'الجلد ومناطق الضغط', out: 'الإخراج', mind: 'الوعي', pain: 'مستوى الألم', bp: 'الضغط (مثال 120/80)', hr: 'النبض', temp: 'الحرارة (°C)', ox: 'نسبة الأكسجين %', sug: 'السكر', all: 'التقييم العام', note: 'ملاحظات', by: 'اسم الممرض / المرافق' };
+const rv = (r, k) => String(r[RKEY[k]] == null ? '' : r[RKEY[k]]).trim();
+/* إشارات بتستاهل مكالمة قبل الرسالة. حدود الضغط والنبض والسكر للبالغين بس */
+function reportFlags(r, c) {
+  const f = [], num = k => { const x = parseFloat(rv(r, k).replace(',', '.')); return isNaN(x) ? null : x };
+  if (/طارئ|أسوأ/.test(rv(r, 'all'))) f.push('التقييم العام: ' + rv(r, 'all'));
+  if (/مشوّش|نعسان|غير متجاوب/.test(rv(r, 'mind'))) f.push('الوعي: ' + rv(r, 'mind'));
+  if (rv(r, 'eat') === 'رفض الأكل') f.push('رفض الأكل');
+  if (/احمرار|قرحة/.test(rv(r, 'skin'))) f.push('الجلد: ' + rv(r, 'skin'));
+  if (num('pain') >= 7) f.push('الألم ' + num('pain') + ' من 10');
+  const age = String(c.ptAge == null ? '' : c.ptAge).trim(), adult = age === '' || n(age) >= 18;
+  if (num('temp') >= (age !== '' && n(age) < 1 ? 38 : 38.5)) f.push('الحرارة ' + num('temp'));
+  if (num('ox') !== null && num('ox') < 92) f.push('الأكسجين ' + num('ox') + '%');
+  if (adult) {
+    const b = rv(r, 'bp').match(/(\d{2,3})\s*[\/\\-]\s*(\d{2,3})/);
+    if (b && (+b[1] >= 180 || +b[2] >= 110 || +b[1] <= 90 || +b[2] <= 60)) f.push('الضغط ' + b[1] + '/' + b[2]);
+    if (num('hr') !== null && (num('hr') > 120 || num('hr') < 50)) f.push('النبض ' + num('hr'));
+    if (num('sug') !== null && (num('sug') < 70 || num('sug') > 300)) f.push('السكر ' + num('sug'));
+  }
+  return f;
+}
+const dayName = d => { const p = String(d || '').split('-').map(Number); return p.length === 3 ? ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + ' ' + p[2] + '/' + p[1] : '' };
+const sentKey = (c, r) => 'sent:' + c.id + ':' + (r._row || r._date);
+const wasSent = (c, r) => { try { return !!localStorage.getItem(sentKey(c, r)) } catch (e) { return false } };
+function sendDaily(r, done) {
+  const { c } = CUR;
+  waMsg('تقرير ' + dayName(r._date) + ' للأهل', c.reqPhone, MSG.daily(r), reportFlags(r, c), () => { try { localStorage.setItem(sentKey(c, r), '1') } catch (e) { } if (done) done() });
+}
+/* من الرئيسية بكبسة وحدة: إذا وصل تقرير اليوم بيفتح رسالة الأهل، وإذا لأ بيذكّر الطاقم */
+async function quickDaily(id, btn) {
+  const old = btn.textContent; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try {
+    CUR = await act(() => call('getCase', { id }));
+    const r = CUR.reports.find(x => x._date === today()) || CUR.reports.find(x => x._date === addDays(today(), -1) && !wasSent(CUR.c, x)), s = staffById(CUR.c.staffId);
+    if (r) sendDaily(r, () => { btn.textContent = 'انفتح ✓' });
+    else waMsg('تقرير اليوم لسا ما وصل. ذكّر ' + (s.name || 'الطاقم'), s.phone, MSG.remind());
+  } catch (e) { }
+  btn.disabled = false; btn.textContent = old;
+}
 const MSG = {
+  daily: r => {
+    const { c } = CUR, v = k => rv(r, k), L = (l, x) => x ? `\n- ${l}: ${x}` : '';
+    const nums = [['bp', 'الضغط', ''], ['hr', 'النبض', ''], ['temp', 'الحرارة', ''], ['ox', 'الأكسجين', '%'], ['sug', 'السكر', '']].filter(x => v(x[0])).map(x => x[1] + ' ' + v(x[0]).replace(/%$/, '') + x[2]).join('، ');
+    return `مرحبا ${c.reqName || ''} 🤍\nتقرير ${c.ptName} ليوم ${dayName(r._date)}:\n` + L('الوضع العام', v('all')) + L('الأكل والشرب', v('eat')) + L('الأدوية', v('meds').replace(/\s*\n\s*/g, '، ')) + L('الحركة', v('move')) + L('الوعي', v('mind')) + L('الجلد', v('skin')) + L('الإخراج', /إمساك|إسهال/.test(v('out')) ? v('out') : '') + L('الألم', n(v('pain')) > 0 ? v('pain') + ' من 10' : '') + L('القراءات', nums) + L('ملاحظات', v('note').replace(/\s*\n\s*/g, '، ')) +
+      (v('by') ? `\n\nالمسؤول عن الرعاية اليوم: ${v('by')}` : '') + `\n\nلأي سؤال احنا موجودين 24 ساعة: 0789188998\nبلسم الشفاء للتمريض المنزلي`
+  },
+  remind: () => {
+    const { c } = CUR, s = staffById(c.staffId), st = S.boot.settings;
+    const link = (st.nursePrefill || st.nurseFormUrl || '').replace('__CASE__', encodeURIComponent(c.id)).replace('__NAME__', encodeURIComponent(s.name || ''));
+    return `مرحبا ${s.name || ''} 🤍\nتقرير اليوم عن ${c.ptName} لسا ما وصلنا، والأهل بيستنوه.\nعبّيه من هون لو سمحت:\n${link}\n\nيعطيك العافية.`
+  },
   pay: () => { const { c, fin } = CUR; const cl = S.boot.settings.cliq; return `مرحبا ${c.reqName || ''} 🤍\nتذكير لطيف من بلسم الشفاء للتمريض المنزلي: دفعة خدمة ${c.ptName} بقيمة ${fmt(fin.nextDueAmount || fin.remaining)} دينار مستحقة بتاريخ ${fin.nextDueDate || ''}.` + (cl ? `\nالدفع عن طريق كليك على: ${cl}` : '') + `\nوبعد الدفع ابعتلنا صورة الإيصال لو سمحت. يعطيك العافية.` },
   renew: () => { const { c } = CUR; return `مرحبا ${c.reqName || ''} 🤍\nحبينا نذكّرك إنه باقة خدمة ${c.ptName} بتخلص بتاريخ ${c.endDate || ''}.\nحابين نكمّل معكم بنفس الترتيب؟ احكيلنا وبنجهّزلكم التجديد.` },
   care: () => { const { c } = CUR; const s = staffById(c.staffId); return `مرحبا ${c.reqName || ''} 🤍\nحابين نطمّن على ${c.ptName}، كيف وضعه هالأيام؟` + (s.name ? `\nوكيف شايفين الخدمة مع ${s.name}؟` : '') + `\nأي ملاحظة منكم بتهمّنا.` },
@@ -629,10 +681,12 @@ function tabRep() {
   const { c } = CUR;
   const skip = { _row: 1, _date: 1, 'رقم الحالة': 1, 'Timestamp': 1, 'طابع زمني': 1, 'الإقرار': 1, 'تاريخ التقرير': 1, 'اسم الممرض / المرافق': 1 };
   $('#tc').innerHTML = `<div class="btns" style="margin-bottom:10px"><button class="btn wa sm" id="nw">رابط التقرير للممرض</button><button class="btn wa sm" id="ww">ملخص أسبوعي للأهل</button></div>
-    ${CUR.reports.length ? CUR.reports.map(r => { const bad = /طارئ|أسوأ/.test(r['التقييم العام']); return `<div class="card rep ${bad ? 'bad' : ''}"><div class="row"><b class="grow">${esc(r._date)}</b><span class="mut">${esc(r['اسم الممرض / المرافق'])}</span><span class="pill ${bad ? 'red' : 'green'}">${esc(r['التقييم العام'] || '')}</span></div>
+    ${CUR.reports.length ? CUR.reports.map((r, i) => { const bad = /طارئ|أسوأ/.test(r['التقييم العام']); return `<div class="card rep ${bad ? 'bad' : ''}"><div class="row"><b class="grow">${esc(r._date)}</b><span class="mut">${esc(r['اسم الممرض / المرافق'])}</span><span class="pill ${bad ? 'red' : 'green'}">${esc(r['التقييم العام'] || '')}</span></div>
       <dl class="kv" style="margin-top:6px">${Object.keys(r).filter(k => !skip[k] && r[k] && k !== 'التقييم العام').map(k => `<dt>${esc(k)}</dt><dd>${esc(r[k])}</dd>`).join('')}</dl>
-      ${r['الإقرار'] ? '<div class="mut" style="margin-top:4px">✍️ موقّع: الإقرار مأشّر</div>' : ''}</div>` }).join('') : '<div class="card empty">ما وصل تقارير لسا. ابعت للممرض رابط التقرير.</div>'}`;
+      ${r['الإقرار'] ? '<div class="mut" style="margin-top:4px">✍️ موقّع: الإقرار مأشّر</div>' : ''}
+      <button class="btn wa sm" style="margin-top:8px" data-day="${i}">${wasSent(c, r) ? 'انفتح بالواتساب ✓ ابعته مرة ثانية' : 'ابعته للأهل'}</button></div>` }).join('') : '<div class="card empty">ما وصل تقارير لسا. ابعت للممرض رابط التقرير.</div>'}`;
   $('#nw').onclick = () => waMsg('تفاصيل الحالة + رابط التقرير', staffById(c.staffId).phone, MSG.nurse());
+  $('#tc').querySelectorAll('[data-day]').forEach(b => b.onclick = () => sendDaily(CUR.reports[+b.dataset.day], () => { b.textContent = 'انفتح بالواتساب ✓ ابعته مرة ثانية' }));
   $('#ww').onclick = () => waMsg('ملخص أسبوعي للأهل (راجعه قبل ما تبعته)', c.reqPhone, MSG.weekly());
 }
 
