@@ -102,6 +102,11 @@ legend{font-weight:700;color:var(--navy);padding:0 6px}
 img.preview{max-width:100%;border-radius:10px;display:block;margin:6px 0}
 .hint{font-size:12px;color:var(--gold2);margin-top:4px}
 .right{text-align:left}
+/* أزرار أكبر للإصبع، والتبويبات كلها ظاهرة */
+.btn.sm,.chip,header button{min-height:42px}
+.btn.sm{display:inline-flex;align-items:center;justify-content:center;padding-inline:14px}
+.tabs{flex-wrap:wrap;overflow:visible}
+.tab{min-height:42px;padding-inline:10px}
 </style>
 </head>
 <body>
@@ -157,7 +162,9 @@ function call(action, payload) {
     }).withFailureHandler(e => rej(e)).api(S.token, action, payload || {});
   })
 }
-async function act(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r } catch (e) { toast(e.message || String(e), true); throw e } }
+/* رسالة الخطأ دايماً بالعربي */
+const errTxt = e => { const m = String((e && e.message) || e || ''); return /[\u0600-\u06FF]/.test(m) ? m : 'صار خلل بسيط. اكبس زر التحديث فوق وجرّب كمان مرة' };
+async function act(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r } catch (e) { toast(errTxt(e), true); throw e } }
 
 function modal(html, onMount) {
   const bg = document.createElement('div'); bg.className = 'modal-bg';
@@ -256,7 +263,7 @@ function showLogin() {
 }
 async function start() {
   if (!S.token) return showLogin();
-  try { S.boot = await call('getBoot') } catch (e) { if (!S.token) return; $('#app').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return }
+  try { S.boot = await call('getBoot') } catch (e) { if (!S.token) return; $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
   $('#hdr').style.display = ''; $('#nav').style.display = ''; $('#fab').style.display = '';
   go(S.view || 'dash');
 }
@@ -271,7 +278,7 @@ function loading() { $('#app').innerHTML = '<div class="loading"><span class="sp
 /* ============ الرئيسية ============ */
 async function viewDash() {
   loading();
-  let d; try { d = await call('getDashboard') } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return }
+  let d; try { d = await call('getDashboard') } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
   const ic = { pay: '💰', renew: '🔁', staff: '👤', contract: '📄', call: '📞', payout: '💵', license: '🪪', complaint: '⚠️', report: '🩺' };
   const al = d.alerts.length ? d.alerts.map(a => `<div class="alert ${a.level}" data-c="${esc(a.caseId || '')}" data-s="${esc(a.staffId || '')}"><span>${ic[a.type] || '•'}</span><span>${esc(a.text)}</span></div>`).join('') : '<div class="card empty">ما في تنبيهات ✅</div>';
   const bars = (arr, max) => arr.length ? arr.map(x => `<div style="margin:6px 0"><div class="row"><span class="grow">${esc(x.k)}</span><b>${x.n}</b></div><div class="bar"><i style="width:${Math.round(x.n * 100 / (max || 1))}%"></i></div></div>`).join('') : '<div class="mut">ما في بيانات هالشهر</div>';
@@ -279,6 +286,7 @@ async function viewDash() {
   $('#app').innerHTML = `
     <h2>أهلاً ${esc(S.boot.me.name.split(' ')[0])} 🤍</h2>
     <h3>التنبيهات (${d.alerts.length})</h3>${al}
+    <div class="card"><h3 style="margin-top:0">الحالات الشغّالة</h3>${d.active.length ? d.active.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.svc)} — ${esc(c.staffName || 'بدون طاقم')} — لـ ${esc(c.endDate || '—')}</div><button class="btn wa sm" style="margin-top:8px" data-q="${esc(c.id)}">تقرير اليوم</button></div></div>`).join('') : '<div class="mut">ما في حالات شغّالة</div>'}</div>
     <h3>أرقام شهر ${esc(d.month)}</h3>
     <div class="kpis">
       <div class="kpi navy"><div class="v">${d.activeCount}</div><div class="l">حالات شغّالة</div></div>
@@ -290,7 +298,6 @@ async function viewDash() {
       <div class="kpi navy"><div class="v">${d.leads} → ${d.converted}</div><div class="l">استفسارات ← حجوزات (${d.conv}%)</div></div>
       <div class="kpi green"><div class="v">${d.satisfaction == null ? '—' : d.satisfaction + '/5'}</div><div class="l">متوسط الرضا (${d.ratingsCount})</div></div>
     </div>
-    <div class="card"><h3 style="margin-top:0">الحالات الشغّالة</h3>${d.active.length ? d.active.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.svc)} — ${esc(c.staffName || 'بدون طاقم')} — لـ ${esc(c.endDate || '—')}</div></div><button class="btn wa sm" data-q="${esc(c.id)}">تقرير اليوم</button></div>`).join('') : '<div class="mut">ما في حالات شغّالة</div>'}</div>
     <div class="card"><h3 style="margin-top:0">الطاقم المتاح</h3>${d.availStaff.length ? d.availStaff.slice(0, 12).map(s => `<div class="item list-card" data-s="${esc(s.id)}"><div class="grow"><b>${esc(s.name)}</b><div class="mut">${esc(s.type)} — ${esc(s.area)} ${s.specialty ? '— ' + esc(s.specialty) : ''}</div></div></div>`).join('') + (d.availStaff.length > 12 ? `<div class="mut">و${d.availStaff.length - 12} غيرهم…</div>` : '') : '<div class="mut">ما في حدا متاح</div>'}</div>
     <div class="card"><h3 style="margin-top:0">مصدر الاستفسارات (والحجوزات)</h3>${d.bySourceAll.length ? d.bySourceAll.map(x => `<div style="margin:6px 0"><div class="row"><span class="grow">${esc(x.k)}</span><b>${x.n}</b><span class="pill green">${conv[x.k] || 0} حجز</span></div><div class="bar"><i style="width:${Math.round((conv[x.k] || 0) * 100 / x.n)}%"></i></div></div>`).join('') : '<div class="mut">ما في استفسارات هالشهر</div>'}</div>
     <div class="card"><h3 style="margin-top:0">أكثر خدمة</h3>${bars(d.topServices, d.topServices[0] && d.topServices[0].n)}</div>
@@ -303,7 +310,7 @@ async function viewDash() {
 /* ============ قائمة الحالات ============ */
 async function viewCases() {
   loading();
-  let list; try { list = await call('listCases') } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return }
+  let list; try { list = await call('listCases') } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
   const counts = { 'الكل': list.length }; S.boot.statuses.forEach(s => counts[s] = list.filter(c => c.status === s).length);
   counts['عليها دين'] = list.filter(c => c.remaining > 0.001 && c.status !== 'ملغي' && c.status !== 'استفسار').length;
   const render = () => {
@@ -468,7 +475,7 @@ async function openCaseForm(existing) {
 let CUR = null;
 async function viewCase(id) {
   loading();
-  try { CUR = await call('getCase', { id }) } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return }
+  try { CUR = await call('getCase', { id }) } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
   renderCase();
 }
 function staffById(id) { return (CUR.staff || []).find(s => s.id === id) || {} }
@@ -726,7 +733,7 @@ function tabLog() {
 /* ============ الطاقم ============ */
 async function viewStaff() {
   loading();
-  let list; try { list = await call('listStaff') } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return }
+  let list; try { list = await call('listStaff') } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
   const render = () => {
     const q = (S.sq || '').trim();
     const rows = list.filter(s => S.staffFilter === 'الكل' || (S.staffFilter === 'متاح' ? (!s.busyCase && s.active !== 'لا') : S.staffFilter === 'موقوف' ? s.active === 'لا' : s.type === S.staffFilter))
@@ -770,7 +777,7 @@ function staffForm(s) {
 }
 async function viewStaffOne(id) {
   loading();
-  let d; try { d = await call('getStaff', { id }) } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return }
+  let d; try { d = await call('getStaff', { id }) } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
   const s = d.s; const t = today();
   const lic = s.licenseExpiry ? (s.licenseExpiry < t ? '<span class="pill red">منتهية ' + esc(s.licenseExpiry) + '</span>' : esc(s.licenseExpiry)) : '—';
   $('#app').innerHTML = `<div class="row"><button class="btn ghost sm" onclick="go('staff')">→ الطاقم</button><span class="grow"></span><button class="btn ghost sm" id="ed">تعديل ✎</button></div>
