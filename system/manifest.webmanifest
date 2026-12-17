@@ -1,0 +1,19 @@
+{
+  "id": "/system/",
+  "name": "نظام بلسم الشفاء",
+  "short_name": "بلسم",
+  "description": "نظام متابعة المرضى — بلسم الشفاء للتمريض المنزلي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/system/",
+  "scope": "/system/",
+  "display": "standalone",
+  "background_color": "#FAF7EF",
+  "theme_color": "#0D3264",
+  "icons": [
+    { "src": "/system/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/system/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/system/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/system/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

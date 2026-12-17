@@ -3,14 +3,24 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D3264">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="بلسم">
+<link rel="manifest" href="/system/manifest.webmanifest">
 <meta name="robots" content="noindex, nofollow">
 <title>نظام بلسم الشفاء</title>
 <link rel="icon" href="/assets/favicon.png">
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="apple-touch-icon" href="/system/icons/apple-180.png">
 <style>
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:400;font-display:swap;src:url(../assets/fonts/plex-arabic-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:400;font-display:swap;src:url(../assets/fonts/plex-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:500;font-display:swap;src:url(../assets/fonts/plex-arabic-500.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:500;font-display:swap;src:url(../assets/fonts/plex-latin-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:700;font-display:swap;src:url(../assets/fonts/plex-arabic-700.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:700;font-display:swap;src:url(../assets/fonts/plex-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{--navy:#0D3264;--navy2:#16437f;--gold:#E8A532;--gold2:#b9821f;--cream:#FAF7EF;--line:#e6e2d6;--ink:#1d2433;--mut:#6b7280;--red:#C0392B;--green:#2e7d4f;--blue:#2563a8}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--cream);color:var(--ink);font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:15px}
@@ -107,17 +117,27 @@ img.preview{max-width:100%;border-radius:10px;display:block;margin:6px 0}
 .btn.sm{display:inline-flex;align-items:center;justify-content:center;padding-inline:14px}
 .tabs{flex-wrap:wrap;overflow:visible}
 .tab{min-height:42px;padding-inline:10px}
+/* التطبيق على الموبايل: ما إشي بيتغطى بالنوتش أو الشريط اللي تحت */
+:root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+body{padding-bottom:calc(96px + var(--sb))}
+header{padding:calc(10px + var(--st)) calc(14px + var(--sr)) 10px calc(14px + var(--sl))}
+main{padding:14px calc(14px + var(--sr)) 14px calc(14px + var(--sl))}
+nav.bottom{padding-left:calc(4px + var(--sl));padding-right:calc(4px + var(--sr))}
+.fab{bottom:calc(82px + var(--sb));left:calc(18px + var(--sl))}
+.modal{padding-bottom:calc(24px + var(--sb))}
+.toast{top:calc(64px + var(--st))}
+.savebar{position:sticky;bottom:calc(74px + var(--sb));background:var(--cream);padding:8px 0}
 </style>
 </head>
 <body>
 <header id="hdr" style="display:none">
-  <img src="https://balsamalshifa.com/assets/emblem-96.png" alt="">
+  <img src="../assets/emblem-96.png" alt="">
   <div class="t">بلسم الشفاء<small>نظام متابعة المرضى</small></div>
   <div class="sp"></div>
   <button onclick="go('dash')">⟳</button>
 </header>
 <main id="app"><div class="loading"><span class="spin"></span></div></main>
-<button class="fab" id="fab" style="display:none" onclick="openCaseForm()">+</button>
+<button class="fab" id="fab" style="display:none" onclick="go('form')">+</button>
 <nav class="bottom" id="nav" style="display:none">
   <button data-v="dash" onclick="go('dash')"><b>⌂</b>الرئيسية</button>
   <button data-v="cases" onclick="go('cases')"><b>☰</b>الحالات</button>
@@ -132,8 +152,8 @@ if (!(window.google && window.google.script && window.google.script.run)) {
   window.google = { script: { get run() {
     let ok = () => { }, bad = () => { };
     const p = new Proxy({}, { get: (t, k) => k === 'withSuccessHandler' ? (f => { ok = f; return p }) : k === 'withFailureHandler' ? (f => { bad = f; return p }) :
-      ((...args) => fetch(EXEC_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: k, args }) })
-        .then(r => r.json()).then(d => ok(d)).catch(e => bad(new Error('ما في اتصال بالنظام، جرّب كمان مرة')))) });
+      ((...args) => fetch(EXEC_URL, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: k, args }) })
+        .then(r => r.json()).then(d => ok(d)).catch(e => bad(new Error(navigator.onLine === false ? 'ما في نت، جرّب بعد شوي' : 'ما في نت أو النظام مش عم برد، جرّب بعد شوي')))) });
     return p;
   } } };
 }
@@ -164,6 +184,12 @@ function call(action, payload) {
 }
 /* رسالة الخطأ دايماً بالعربي */
 const errTxt = e => { const m = String((e && e.message) || e || ''); return /[\u0600-\u06FF]/.test(m) ? m : 'صار خلل بسيط. اكبس زر التحديث فوق وجرّب كمان مرة' };
+/* خطأ بفتح شاشة: رسالة وزر. إذا خلصت الجلسة بتضل شاشة الدخول */
+function viewErr(e, k) {
+  if (!S.token || k !== S.k) return;
+  $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '<br><button class="btn" style="margin-top:14px" id="again">جرّب كمان مرة</button></div>';
+  $('#again').onclick = () => S.boot ? render() : start();
+}
 async function act(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r } catch (e) { toast(errTxt(e), true); throw e } }
 
 function modal(html, onMount) {
@@ -243,11 +269,11 @@ function calcPrice(table, type, shift, days) {
 }
 
 /* ============ الدخول ============ */
-function logoutLocal() { S.token = null; try { localStorage.removeItem('bt') } catch (e) { } showLogin() }
+function logoutLocal() { S.token = null; S.boot = null; S.dirty = false; S.k = (S.k || 0) + 1; document.querySelectorAll('.modal-bg').forEach(m => m.remove()); try { localStorage.removeItem('bt') } catch (e) { } showLogin() }
 function showLogin() {
   $('#hdr').style.display = 'none'; $('#nav').style.display = 'none'; $('#fab').style.display = 'none';
   $('#app').innerHTML = `<div class="login card">
-    <img src="https://balsamalshifa.com/assets/logo-full.png" alt="">
+    <img src="../assets/logo-full.png" alt="">
     <h2 style="text-align:center">نظام متابعة المرضى</h2>
     <label>اسم المستخدم</label><input id="lu" autocomplete="username" autocapitalize="off">
     <label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password">
@@ -259,26 +285,65 @@ function showLogin() {
       else { toast(r.error, true); $('#lb').disabled = false; $('#lb').textContent = 'دخول' }
     }).withFailureHandler(e => { toast(e.message, true); $('#lb').disabled = false; $('#lb').textContent = 'دخول' }).login($('#lu').value, $('#lp').value);
   };
+  if (navigator.onLine === false) toast('ما في نت، جرّب بعد شوي', true);
   $('#lb').onclick = go_; $('#lp').onkeydown = e => { if (e.key === 'Enter') go_() };
 }
 async function start() {
   if (!S.token) return showLogin();
-  try { S.boot = await call('getBoot') } catch (e) { if (!S.token) return; $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
+  try { S.boot = await call('getBoot') } catch (e) { return viewErr(e, S.k) }
   $('#hdr').style.display = ''; $('#nav').style.display = ''; $('#fab').style.display = '';
-  go(S.view || 'dash');
+  navReset(); render();
 }
+/* التنقّل: زر الرجوع بالموبايل بيرجّع شاشة، وبيسكّر النافذة المفتوحة أول.
+   الشاشات محفوظة بالذاكرة بس، وبسجل المتصفح في رقم لا غير (ولا رقم حالة ولا اسم). */
+let SCR = [{ v: 'dash' }], LV = 1, POS = 0, SID = 0;
+const same = (a, v, arg) => a && a.v === v && a.arg === arg;
+const navReset = () => { SCR = [{ v: 'dash' }]; LV = 1; POS = 0; SID = Math.random(); S.dirty = false; try { history.scrollRestoration = 'manual'; history.replaceState({ s: SID, n: 0 }, '') } catch (e) { } };
+const navSync = () => { try { while (POS < LV) { history.pushState({ s: SID, n: POS + 1 }, ''); POS++ } } catch (e) { } };
+const leaveOk = () => { if (S.dirty && !confirm('في معلومات ما انحفظت. بدك تطلع بدون حفظ؟')) return false; S.dirty = false; return true };
+const keep = () => { const c = SCR[LV - 1]; c.y = window.scrollY; c.tab = S.caseTab };
 function go(v, arg) {
+  if (!leaveOk()) return;
+  if (v === 'dash' && LV > 1) { navSync(); history.go(1 - LV); return }
+  if (!same(SCR[LV - 1], v, arg)) { keep(); SCR.length = LV; SCR.push({ v, arg }); LV++; navSync() }
+  render();
+}
+/* رجوع من داخل النظام: إذا الشاشة اللي قبل هي نفسها بنرجعلها، وإذا لأ بنبدّل الحالية */
+function up(v, arg) {
+  if (!leaveOk()) return;
+  if (LV > 1 && (!v || same(SCR[LV - 2], v, arg))) { navSync(); history.back(); return }
+  SCR.length = LV; SCR[LV - 1] = { v, arg }; render();
+}
+addEventListener('popstate', e => {
+  const st = e.state, mine = st && st.s === SID, step = mine ? POS - st.n : 1;
+  if (mine) POS = st.n; else { POS = 0; try { history.replaceState({ s: SID, n: 0 }, '') } catch (x) { } }
+  if (!S.token || !S.boot) return;
+  const ms = document.querySelectorAll('.modal-bg');
+  if (step > 0 && ms.length) return ms[ms.length - 1].remove();
+  if (step > 0 && !leaveOk()) return;
+  const to = Math.min(SCR.length, LV - step);
+  if (to < 1) { if (LV === 1) return toast('اكبس رجوع كمان مرة عشان تطلع'); LV = 1 } else LV = to;
+  const c = SCR[LV - 1]; if (c.tab) S.caseTab = c.tab;
+  render(c.y);
+});
+document.addEventListener('click', () => { if (S.token && S.boot) navSync() }, true);
+const touched = e => { if (S.view === 'form' && e.target.closest && e.target.closest(e.type === 'click' ? '#seg,#seg2,#quick,#iadd,#isplit,#paySug,#it button' : '#app')) S.dirty = true };
+document.addEventListener('input', touched); document.addEventListener('click', touched);
+async function render(y) {
+  const { v, arg } = SCR[LV - 1], k = S.k = (S.k || 0) + 1;
   S.view = v; $('#fab').style.display = S.token && (v === 'dash' || v === 'cases') ? '' : 'none';
-  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v || (v === 'case' && b.dataset.v === 'cases') || (v === 'staffOne' && b.dataset.v === 'staff')));
+  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v || ((v === 'case' || v === 'form') && b.dataset.v === 'cases') || (v === 'staffOne' && b.dataset.v === 'staff')));
   window.scrollTo(0, 0);
-  ({ dash: viewDash, cases: viewCases, case: viewCase, staff: viewStaff, staffOne: viewStaffOne, settings: viewSettings })[v](arg);
+  await ({ dash: viewDash, cases: viewCases, case: viewCase, form: openCaseForm, staff: viewStaff, staffOne: viewStaffOne, settings: viewSettings })[v](arg);
+  if (y && k === S.k) window.scrollTo(0, y);
 }
 function loading() { $('#app').innerHTML = '<div class="loading"><span class="spin"></span></div>' }
 
 /* ============ الرئيسية ============ */
 async function viewDash() {
-  loading();
-  let d; try { d = await call('getDashboard') } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
+  const k = S.k; loading();
+  let d; try { d = await call('getDashboard') } catch (e) { return viewErr(e, k) }
+  if (k !== S.k) return;
   const ic = { pay: '💰', renew: '🔁', staff: '👤', contract: '📄', call: '📞', payout: '💵', license: '🪪', complaint: '⚠️', report: '🩺' };
   const al = d.alerts.length ? d.alerts.map(a => `<div class="alert ${a.level}" data-c="${esc(a.caseId || '')}" data-s="${esc(a.staffId || '')}"><span>${ic[a.type] || '•'}</span><span>${esc(a.text)}</span></div>`).join('') : '<div class="card empty">ما في تنبيهات ✅</div>';
   const bars = (arr, max) => arr.length ? arr.map(x => `<div style="margin:6px 0"><div class="row"><span class="grow">${esc(x.k)}</span><b>${x.n}</b></div><div class="bar"><i style="width:${Math.round(x.n * 100 / (max || 1))}%"></i></div></div>`).join('') : '<div class="mut">ما في بيانات هالشهر</div>';
@@ -309,8 +374,9 @@ async function viewDash() {
 
 /* ============ قائمة الحالات ============ */
 async function viewCases() {
-  loading();
-  let list; try { list = await call('listCases') } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
+  const k = S.k; loading();
+  let list; try { list = await call('listCases') } catch (e) { return viewErr(e, k) }
+  if (k !== S.k) return;
   const counts = { 'الكل': list.length }; S.boot.statuses.forEach(s => counts[s] = list.filter(c => c.status === s).length);
   counts['عليها دين'] = list.filter(c => c.remaining > 0.001 && c.status !== 'ملغي' && c.status !== 'استفسار').length;
   const render = () => {
@@ -335,12 +401,13 @@ async function viewCases() {
 
 /* ============ نموذج الحالة ============ */
 async function openCaseForm(existing) {
-  loading(); $('#fab').style.display = 'none';
+  const k = S.k; loading();
   let staff = [], inst = [], busy = {};
   try {
     if (existing) { staff = existing.staff; inst = existing.installments.filter(i => i.id); busy = existing.busy }
     else { const st = await call('listStaff'); staff = st; st.forEach(s => { if (s.busyCase) busy[s.id] = s.busyCase }) }
-  } catch (e) { toast(e.message, true) }
+  } catch (e) { if (S.token) toast(errTxt(e), true) }
+  if (k !== S.k || !S.token) return;
   const c = Object.assign({ status: 'استفسار', serviceType: 'companion', shift: '24', startDate: today(), days: '30', discount: '0', contractStatus: 'مش موقّع', reqExpat: 'لا' }, existing ? existing.c : {});
   const st = S.boot.settings; const origStaff = c.staffId || '';
   const opt = (arr, v) => arr.map(x => `<option ${String(x) === String(v) ? 'selected' : ''}>${esc(x)}</option>`).join('');
@@ -396,7 +463,7 @@ async function openCaseForm(existing) {
     ${T('notes', 'ملاحظات عامة')}
     ${c.status === 'ملغي' || c.lostReason ? F('lostReason', 'سبب الإلغاء / عدم الحجز') : ''}
   </fieldset>
-  <div class="btns" style="position:sticky;bottom:74px;background:var(--cream);padding:8px 0"><button class="btn gold grow" id="save">حفظ</button><button class="btn ghost" id="cancel">رجوع</button></div>`;
+  <div class="btns savebar"><button class="btn gold grow" id="save">حفظ</button><button class="btn ghost" id="cancel">رجوع</button></div>`;
 
   const val = k => { const e = $('#app').querySelector(`[data-k="${k}"]`); return e ? e.value : '' };
   const setv = (k, v) => { const e = $('#app').querySelector(`[data-k="${k}"]`); if (e) e.value = v };
@@ -451,7 +518,7 @@ async function openCaseForm(existing) {
   };
   fillStaff(); recalc(!c.basePrice && !existing);
   $('#idf').onchange = async e => { try { c.ptIdFile = await uploadInput(e.target); $('#idok').textContent = '✅ مرفوعة' } catch (er) { } };
-  $('#cancel').onclick = () => existing ? go('case', c.id) : go('cases');
+  $('#cancel').onclick = () => up();
   $('#save').onclick = async () => {
     const data = Object.assign({}, c);
     $('#app').querySelectorAll('[data-k]').forEach(e => data[e.dataset.k] = e.value);
@@ -467,16 +534,17 @@ async function openCaseForm(existing) {
       if (r === null) return; payload.replaceReason = r;
     }
     $('#save').disabled = true;
-    try { const r = await act(() => call('saveCase', payload), 'انحفظت ✅'); $('#fab').style.display = ''; S.caseTab = 'sum'; go('case', r.id) } catch (e) { $('#save').disabled = false }
+    try { const r = await act(() => call('saveCase', payload), 'انحفظت ✅'); S.dirty = false; S.caseTab = 'sum'; if (LV > 1) SCR[LV - 2].tab = 'sum'; up('case', r.id) } catch (e) { $('#save').disabled = false }
   };
 }
 
 /* ============ تفاصيل الحالة ============ */
 let CUR = null;
 async function viewCase(id) {
-  loading();
-  try { CUR = await call('getCase', { id }) } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
-  renderCase();
+  const k = S.k; loading();
+  let d; try { d = await call('getCase', { id }) } catch (e) { return viewErr(e, k) }
+  if (k !== S.k) return;
+  CUR = d; renderCase();
 }
 function staffById(id) { return (CUR.staff || []).find(s => s.id === id) || {} }
 function renderCase() {
@@ -484,16 +552,16 @@ function renderCase() {
   const tabs = [['sum', 'ملخص'], ['pt', 'المريض'], ['pay', 'الدفعات'], ['team', 'الطاقم'], ['rep', 'التقارير (' + CUR.reports.length + ')'], ['fu', 'المتابعة'], ['log', 'السجل']];
   const svc = c.serviceType === 'visit' ? 'زيارة: ' + (c.visitProc || '') : (SVC[c.serviceType] || '') + ' — ' + (c.shift === '24' ? 'مقيم 24 ساعة' : c.shift + ' ساعات');
   $('#app').innerHTML = `
-    <div class="row"><button class="btn ghost sm" onclick="go('cases')">→ الحالات</button><span class="grow"></span><button class="btn ghost sm" id="edit">تعديل ✎</button></div>
+    <div class="row"><button class="btn ghost sm" onclick="up('cases')">→ الحالات</button><span class="grow"></span><button class="btn ghost sm" id="edit">تعديل ✎</button></div>
     <h2 style="margin-top:10px">${esc(c.ptName || '(بدون اسم)')} <span class="pill s-${esc(c.status)}">${esc(c.status)}</span></h2>
     <div class="mut" style="margin:-8px 0 10px">${esc(c.id)} — ${esc(svc)}</div>
     <div class="tabs">${tabs.map(t => `<button class="tab ${S.caseTab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>
     <div id="tc"></div>`;
-  $('#edit').onclick = () => openCaseForm(CUR);
+  $('#edit').onclick = () => go('form', CUR);
   $('#app').querySelectorAll('.tab').forEach(b => b.onclick = () => { S.caseTab = b.dataset.t; renderCase() });
   ({ sum: tabSum, pt: tabPt, pay: tabPay, team: tabTeam, rep: tabRep, fu: tabFu, log: tabLog })[S.caseTab]();
 }
-const reload = async () => { CUR = await call('getCase', { id: CUR.c.id }); renderCase() };
+const reload = async () => { const k = S.k, d = await call('getCase', { id: CUR.c.id }); if (k === S.k) { CUR = d; renderCase() } };
 
 const RKEY = { eat: 'الأكل والشرب', meds: 'الأدوية اللي انعطت', move: 'الحركة والتقليب', skin: 'الجلد ومناطق الضغط', out: 'الإخراج', mind: 'الوعي', pain: 'مستوى الألم', bp: 'الضغط (مثال 120/80)', hr: 'النبض', temp: 'الحرارة (°C)', ox: 'نسبة الأكسجين %', sug: 'السكر', all: 'التقييم العام', note: 'ملاحظات', by: 'اسم الممرض / المرافق' };
 const rv = (r, k) => String(r[RKEY[k]] == null ? '' : r[RKEY[k]]).trim();
@@ -607,7 +675,7 @@ function tabSum() {
     let lost; if (stt === 'ملغي') { lost = prompt('سبب الإلغاء / عدم الحجز؟', ''); if (lost === null) return }
     await act(() => call('setStatus', { id: c.id, status: stt, lostReason: lost }), 'تمام ✅'); reload();
   });
-  $('#del').onclick = async () => { if (!confirm('أكيد بدك تحذف الحالة وكل دفعاتها؟ ما في رجوع.')) return; await act(() => call('deleteCase', { id: c.id }), 'انحذفت'); go('cases') };
+  $('#del').onclick = async () => { if (!confirm('أكيد بدك تحذف الحالة وكل دفعاتها؟ ما في رجوع.')) return; await act(() => call('deleteCase', { id: c.id }), 'انحذفت'); up('cases') };
 }
 
 function tabPt() {
@@ -732,8 +800,9 @@ function tabLog() {
 
 /* ============ الطاقم ============ */
 async function viewStaff() {
-  loading();
-  let list; try { list = await call('listStaff') } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
+  const k = S.k; loading();
+  let list; try { list = await call('listStaff') } catch (e) { return viewErr(e, k) }
+  if (k !== S.k) return;
   const render = () => {
     const q = (S.sq || '').trim();
     const rows = list.filter(s => S.staffFilter === 'الكل' || (S.staffFilter === 'متاح' ? (!s.busyCase && s.active !== 'لا') : S.staffFilter === 'موقوف' ? s.active === 'لا' : s.type === S.staffFilter))
@@ -776,11 +845,12 @@ function staffForm(s) {
   });
 }
 async function viewStaffOne(id) {
-  loading();
-  let d; try { d = await call('getStaff', { id }) } catch (e) { $('#app').innerHTML = '<div class="empty">' + esc(errTxt(e)) + '</div>'; return }
+  const k = S.k; loading();
+  let d; try { d = await call('getStaff', { id }) } catch (e) { return viewErr(e, k) }
+  if (k !== S.k) return;
   const s = d.s; const t = today();
   const lic = s.licenseExpiry ? (s.licenseExpiry < t ? '<span class="pill red">منتهية ' + esc(s.licenseExpiry) + '</span>' : esc(s.licenseExpiry)) : '—';
-  $('#app').innerHTML = `<div class="row"><button class="btn ghost sm" onclick="go('staff')">→ الطاقم</button><span class="grow"></span><button class="btn ghost sm" id="ed">تعديل ✎</button></div>
+  $('#app').innerHTML = `<div class="row"><button class="btn ghost sm" onclick="up('staff')">→ الطاقم</button><span class="grow"></span><button class="btn ghost sm" id="ed">تعديل ✎</button></div>
     <h2 style="margin-top:10px">${esc(s.name)}</h2>
     <div class="card"><dl class="kv"><dt>النوع</dt><dd>${esc(s.type)}</dd><dt>الرقم</dt><dd><a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></dd><dt>المنطقة</dt><dd>${esc(s.area)}</dd>
       <dt>التخصص</dt><dd>${esc(s.specialty)}</dd><dt>المزاولة</dt><dd>${esc(s.licenseNo || '')} ${lic}</dd><dt>التقييم</dt><dd>${s.rating ? '⭐'.repeat(n(s.rating)) : '—'}</dd><dt>شغّال معنا</dt><dd>${esc(s.active)}</dd>${s.notes ? `<dt>ملاحظات</dt><dd>${esc(s.notes)}</dd>` : ''}</dl>
@@ -799,6 +869,7 @@ async function viewSettings() {
   const st = S.boot.settings;
   const grid = (tbl, key) => `<table class="tbl"><thead><tr><th></th><th>يوم</th><th>أسبوع</th><th>شهر</th></tr></thead><tbody>${['companion', 'nurse'].map(t => ['8', '12', '24'].map(h => `<tr><td>${SVC[t]} ${h === '24' ? 'مقيم 24' : h}</td>${[0, 1, 2].map(i => `<td><input type="number" inputmode="decimal" data-g="${key}|${t}|${h}|${i}" value="${esc(((tbl[t] || {})[h] || [])[i] || '')}"></td>`).join('')}</tr>`).join('')).join('')}</tbody></table>`;
   $('#app').innerHTML = `<h2>الإعدادات</h2>
+    <div id="inst"></div>
     <fieldset><legend>تكلفة الخدمة للأهل (د.أ)</legend>${grid(st.prices, 'prices')}</fieldset>
     <fieldset><legend>أجرة الطاقم المقترحة (د.أ)</legend>${grid(st.pay, 'pay')}<div class="mut">اقتراح بس — بتعدّلها بكل حالة حسب الاتفاق.</div></fieldset>
     <fieldset><legend>عام</legend>
@@ -816,9 +887,9 @@ async function viewSettings() {
       <a class="btn ghost sm" target="_blank" href="${esc(st.sheetUrl)}">شيت البيانات ↗</a>
       <a class="btn ghost sm" target="_blank" href="${esc(st.nurseFormUrl)}">فورم الممرض ↗</a>
       <a class="btn ghost sm" target="_blank" href="${esc(st.familyFormUrl)}">فورم الأهل ↗</a>
-      <button class="btn ghost sm" id="dg">ابعت الملخص اليومي هلأ</button></div>
-      <div class="mut" style="margin-top:8px">على الموبايل: افتح الرابط بالمتصفح ← مشاركة ← «إضافة للشاشة الرئيسية» عشان يصير زي التطبيق.</div></fieldset>
+      <button class="btn ghost sm" id="dg">ابعت الملخص اليومي هلأ</button></div></fieldset>
     <button class="btn red full" id="lo">تسجيل خروج</button>`;
+  installBox();
   $('#ssave').onclick = async () => {
     const s = { prices: JSON.parse(JSON.stringify(st.prices)), pay: JSON.parse(JSON.stringify(st.pay)) };
     $('#app').querySelectorAll('[data-g]').forEach(e => { const [k, t, h, i] = e.dataset.g.split('|'); s[k][t] = s[k][t] || {}; s[k][t][h] = s[k][t][h] || [0, 0, 0]; s[k][t][h][+i] = n(e.value) });
@@ -839,10 +910,33 @@ async function viewSettings() {
       await act(() => call('saveUser', { x: d }), 'انحفظ ✅'); close(); loadUsers();
     };
   });
-  const loadUsers = async () => { const us = await call('listUsers'); $('#ul').innerHTML = us.map(u => `<div class="item"><div class="grow"><b>${esc(u.name)}</b> <span class="mut">${esc(u.username)} — ${esc(u.email)}</span></div>${u.active === 'نعم' ? '' : '<span class="pill">موقوف</span>'}<button class="btn ghost sm" data-u="${esc(u.id)}">تعديل</button></div>`).join(''); $('#ul').querySelectorAll('[data-u]').forEach(b => b.onclick = () => userForm(us.find(u => u.id === b.dataset.u))) };
+  const loadUsers = async () => { const us = await call('listUsers'); if (!$('#ul')) return; $('#ul').innerHTML = us.map(u => `<div class="item"><div class="grow"><b>${esc(u.name)}</b> <span class="mut">${esc(u.username)} — ${esc(u.email)}</span></div>${u.active === 'نعم' ? '' : '<span class="pill">موقوف</span>'}<button class="btn ghost sm" data-u="${esc(u.id)}">تعديل</button></div>`).join(''); $('#ul').querySelectorAll('[data-u]').forEach(b => b.onclick = () => userForm(us.find(u => u.id === b.dataset.u))) };
   $('#uadd').onclick = () => userForm({});
   loadUsers();
 }
+
+/* ============ تطبيق الموبايل ============ */
+const onSite = /^https?:$/.test(location.protocol) && location.pathname.startsWith('/system');
+let askInstall = null;
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch (e) { return null } };
+const isApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); askInstall = e; store('app', null); installBox() });
+addEventListener('appinstalled', () => { askInstall = null; store('app', '1'); installBox(); toast('نزل التطبيق ✅ بتلاقيه بالشاشة الرئيسية') });
+function installBox() {
+  const b = $('#inst'); if (!b) return;
+  if (!onSite || isApp() || store('app')) { b.innerHTML = ''; return }
+  b.innerHTML = `<div class="card row"><div class="grow"><b>تطبيق بلسم</b><div class="mut">افتح النظام من أيقونة على موبايلك</div></div><button class="btn gold" id="dl">نزّل التطبيق</button></div>`;
+  $('#dl').onclick = async () => {
+    if (askInstall) { const p = askInstall; askInstall = null; p.prompt(); return }
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const li = a => `<ol style="margin:0;padding-inline-start:22px;line-height:2.1">${a.map(x => `<li>${x}</li>`).join('')}</ol>`;
+    modal(`<h3>نزّل التطبيق</h3>` + (ios ? li(['افتح هالصفحة بمتصفح <b>Safari</b>', 'اكبس زر المشاركة <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" style="vertical-align:-3px"><path d="M9 13V2M5.5 5 9 1.5 12.5 5M5 8H2.5v10.5h13V8H13"/></svg> (إذا مش مبيّن، اكبس ⋯ أول)', 'انزل واختار <b>«إضافة إلى الشاشة الرئيسية»</b>', 'اكبس <b>«إضافة»</b>'])
+      : li(['افتح هالصفحة بمتصفح <b>Chrome</b>', 'اكبس <b>⋮</b> فوق', 'اختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>'])) +
+      `<button class="btn full" style="margin-top:14px" id="ok">تمام</button>`, (m, close) => { m.querySelector('#ok').onclick = close });
+  };
+}
+if (onSite && 'serviceWorker' in navigator) navigator.serviceWorker.register('/system/sw.js', { scope: '/system/', updateViaCache: 'none' }).catch(() => { });
+addEventListener('online', () => { if (S.token && $('#again')) $('#again').click() });
 
 start();
 </script>
