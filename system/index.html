@@ -52,6 +52,7 @@ h3{font-size:15px;margin:16px 0 8px;color:var(--navy)}
 .kpi.gold{border-top:3px solid var(--gold)} .kpi.navy{border-top:3px solid var(--navy)} .kpi.red{border-top:3px solid var(--red)} .kpi.green{border-top:3px solid var(--green)}
 .alert{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border-radius:10px;margin-bottom:6px;background:#fff;border:1px solid var(--line);border-right:4px solid var(--blue);cursor:pointer;font-size:14px}
 .alert.red{border-right-color:var(--red)} .alert.gold{border-right-color:var(--gold)}
+.qh{display:none!important}
 .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:#eef1f7;color:var(--navy);white-space:nowrap}
 .pill.s-استفسار{background:#eef1f7;color:#44516b}.pill.s-مؤكد{background:#fff3da;color:#8a5a00}.pill.s-شغّال{background:#e2f3e8;color:var(--green)}.pill.s-منتهي{background:#ececec;color:#555}.pill.s-ملغي{background:#fbe4e1;color:var(--red)}
 .pill.red{background:#fbe4e1;color:var(--red)}.pill.green{background:#e2f3e8;color:var(--green)}.pill.gold{background:#fff3da;color:#8a5a00}
@@ -413,7 +414,7 @@ async function openCaseForm(existing) {
   const opt = (arr, v) => arr.map(x => `<option ${String(x) === String(v) ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const F = (k, l, type, extra) => `<label>${l}</label><input data-k="${k}" type="${type || 'text'}" value="${esc(c[k] || '')}" ${extra || ''}>`;
   const T = (k, l) => `<label>${l}</label><textarea data-k="${k}">${esc(c[k] || '')}</textarea>`;
-  $('#app').innerHTML = `<h2>${existing ? 'تعديل الحالة ' + esc(c.id) : 'حالة جديدة'}</h2>
+  $('#app').innerHTML = `<h2 id="ftitle">${existing ? 'تعديل الحالة ' + esc(c.id) : 'حالة سريعة'}</h2>
   <fieldset><legend>المرحلة والمصدر</legend>
     <div class="g2"><div><label>المرحلة</label><select data-k="status">${opt(S.boot.statuses, c.status)}</select></div>
     <div><label>مصدر الحالة</label><select data-k="source"><option value=""></option>${opt(st.sources, c.source)}</select></div></div>
@@ -463,6 +464,7 @@ async function openCaseForm(existing) {
     ${T('notes', 'ملاحظات عامة')}
     ${c.status === 'ملغي' || c.lostReason ? F('lostReason', 'سبب الإلغاء / عدم الحجز') : ''}
   </fieldset>
+  ${existing ? '' : '<button type="button" class="btn ghost full" id="more" style="margin-top:4px">كل التفاصيل ⌄</button>'}
   <div class="btns savebar"><button class="btn gold grow" id="save">حفظ</button><button class="btn ghost" id="cancel">رجوع</button></div>`;
 
   const val = k => { const e = $('#app').querySelector(`[data-k="${k}"]`); return e ? e.value : '' };
@@ -517,6 +519,15 @@ async function openCaseForm(existing) {
     for (let i = 0; i < parts; i++) addRow(addDays(val('startDate'), i * 30), i === parts - 1 ? Math.round((total - each * (parts - 1)) * 100) / 100 : each);
   };
   fillStaff(); recalc(!c.basePrice && !existing);
+  /* حالة جديدة: 5 خانات بس، والباقي مخفي مش ممسوح. «كل التفاصيل» بيفرجي النموذج كامل وبيضل اللي تعبّى */
+  if (!existing) {
+    const app = $('#app'), box = k => app.querySelector(`[data-k="${k}"]`).parentElement;
+    const keep = [box('reqName'), box('reqPhone'), box('ptArea'), $('#seg').previousElementSibling, $('#seg'), $('#shiftBox'), $('#visitBox'), box('startDate')];
+    app.querySelectorAll('fieldset, fieldset *').forEach(e => { if (!keep.some(x => x.contains(e) || e.contains(x))) e.classList.add('qh') });
+    app.querySelectorAll('fieldset legend').forEach(e => e.classList.add('qh'));
+    const nl = box('reqName').querySelector('label'); nl.textContent = 'اسم صاحب الطلب';
+    $('#more').onclick = () => { app.querySelectorAll('.qh').forEach(e => e.classList.remove('qh')); $('#more').remove(); $('#ftitle').textContent = 'حالة جديدة'; nl.textContent = 'الاسم' };
+  }
   $('#idf').onchange = async e => { try { c.ptIdFile = await uploadInput(e.target); $('#idok').textContent = '✅ مرفوعة' } catch (er) { } };
   $('#cancel').onclick = () => up();
   $('#save').onclick = async () => {
@@ -550,14 +561,17 @@ function staffById(id) { return (CUR.staff || []).find(s => s.id === id) || {} }
 function renderCase() {
   const { c, fin } = CUR; const st = S.boot.settings;
   const tabs = [['sum', 'ملخص'], ['pt', 'المريض'], ['pay', 'الدفعات'], ['team', 'الطاقم'], ['rep', 'التقارير (' + CUR.reports.length + ')'], ['fu', 'المتابعة'], ['log', 'السجل']];
+  const miss = /ملغي|منته|انته/.test(c.status || '') ? [] : [[!c.ptName, 'اسم المريض'], [!c.ptAddress && !c.ptLocation, 'العنوان'], [!c.ptDiagnosis, 'التشخيص'], [!n(c.total || (fin && fin.total)), 'السعر']].filter(x => x[0]).map(x => x[1]);
   const svc = c.serviceType === 'visit' ? 'زيارة: ' + (c.visitProc || '') : (SVC[c.serviceType] || '') + ' — ' + (c.shift === '24' ? 'مقيم 24 ساعة' : c.shift + ' ساعات');
   $('#app').innerHTML = `
     <div class="row"><button class="btn ghost sm" onclick="up('cases')">→ الحالات</button><span class="grow"></span><button class="btn ghost sm" id="edit">تعديل ✎</button></div>
     <h2 style="margin-top:10px">${esc(c.ptName || '(بدون اسم)')} <span class="pill s-${esc(c.status)}">${esc(c.status)}</span></h2>
     <div class="mut" style="margin:-8px 0 10px">${esc(c.id)} — ${esc(svc)}</div>
+    ${miss.length ? `<div class="alert gold" id="miss"><span>📝</span><span class="grow">ناقص معلومات: ${miss.join('، ')}</span><button class="btn gold sm" id="missGo">كمّل المعلومات</button></div>` : ''}
     <div class="tabs">${tabs.map(t => `<button class="tab ${S.caseTab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>
     <div id="tc"></div>`;
   $('#edit').onclick = () => go('form', CUR);
+  if (miss.length) $('#missGo').onclick = () => go('form', CUR);
   $('#app').querySelectorAll('.tab').forEach(b => b.onclick = () => { S.caseTab = b.dataset.t; renderCase() });
   ({ sum: tabSum, pt: tabPt, pay: tabPay, team: tabTeam, rep: tabRep, fu: tabFu, log: tabLog })[S.caseTab]();
 }
