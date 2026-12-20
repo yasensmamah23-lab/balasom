@@ -649,6 +649,7 @@ const MSG = {
       L('العنوان', [c.ptArea, c.ptAddress].filter(Boolean).join(' — ')) + L('الموقع', c.ptLocation) + L('ملاحظات البيت', c.homeNotes) + L('للتواصل مع الأهل', [c.reqName, c.reqPhone].filter(Boolean).join(' ')) +
       `\n\nالتقرير اليومي كل يوم من هالرابط (رقم الحالة واسمك معبّيين):\n${link}\n\nيعطيك العافية.`
   },
+  ahl: (nid, pw) => { const { c } = CUR; return `مرحبا ${c.reqName || ''} 🤍\nصار فيكم تتابعوا ${c.ptName || 'مريضكم'} من موبايلكم: التقارير اليومية، والدفعات، ومعلومات المريض.\n\nادخلوا من هون:\n${AHL_URL}\n- الرقم الوطني: ${nid}\n- كلمة السر: ${pw}\n\nاحفظوا هالرسالة عشان ترجعولها. ولأي سؤال احنا موجودين 24 ساعة: 0789188998\nبلسم الشفاء للتمريض المنزلي` },
   weekly: () => {
     const { c } = CUR; const to = today(), from = addDays(to, -6);
     const rs = CUR.reports.filter(r => r._date >= from && r._date <= to);
@@ -662,6 +663,53 @@ const MSG = {
   }
 };
 
+/* ============ صفحة الأهل: دخول العيلة لمريضها ============ */
+// كلمة السر بتنعمل لحالها (6 أرقام سهلة) وبتنبعت للأهل بالواتساب. النظام ما بيحفظها، بس بصمتها.
+const AHL_URL = 'https://balsamalshifa.com/ahl';
+function famCall(action, p) {
+  return new Promise((res, rej) => {
+    if (!window.google || !google.script) return rej(new Error('افتح النظام من رابطه'));
+    google.script.run.withSuccessHandler(r => {
+      if (r && r.ok) return res(r.data);
+      if (r && r.auth) { logoutLocal(); return rej(new Error(r.error)) }
+      rej(new Error(r ? r.error : 'خطأ'))
+    }).withFailureHandler(e => rej(e)).famAdmin(S.token, action, p || {});
+  })
+}
+const famPw = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(100000 + a[0] % 900000) };
+const famNid = x => String(x || '').replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0).replace(/\D/g, '');
+async function famBox() {
+  const { c } = CUR, id = c.id;
+  let f; try { f = await famCall('get', { caseId: id }) } catch (e) { if ($('#famBox') && CUR.c.id === id) $('#famBox').innerHTML = '<div class="mut">🔑 صفحة الأهل: ' + esc(errTxt(e)) + '</div>'; return }
+  const box = $('#famBox'); if (!box || CUR.c.id !== id) return;
+  const on = !!(f && f.hasPw && f.active !== 'لا'), closed = /استفسار|ملغي/.test(c.status || '');
+  box.innerHTML = `<div class="row"><b class="grow">🔑 صفحة الأهل</b>${on ? '<span class="pill green">مفعّلة</span>' : f ? '<span class="pill gold">موقّفة</span>' : ''}</div>
+    <div class="mut" style="margin:6px 0 10px">${on ? 'الأهل بيدخلوا بالرقم الوطني <b dir="ltr">' + esc(f.nid) + '</b> وكلمة السر اللي انبعتتلهم. إذا نسيوها، اعمل كلمة سر جديدة وابعتها.' : 'الأهل بيشوفوا التقارير اليومية والدفعات ومعلومات المريض من موبايلهم.'}${closed ? '<br>⚠️ الحالة «' + esc(c.status) + '»: الأهل ما بيقدروا يدخلوا لحد ما تصير مؤكدة أو شغّالة.' : ''}</div>
+    ${on ? '<div class="btns"><button class="btn wa sm" id="famNew">كلمة سر جديدة وابعتها</button><button class="btn red sm" id="famOff">وقّف الدخول</button></div>' : '<button class="btn gold full" id="famNew">فعّل صفحة الأهل وابعتلهم الدخول</button>'}`;
+  box.querySelector('#famNew').onclick = () => famSetup(f);
+  if (on) box.querySelector('#famOff').onclick = async () => { if (!confirm('أكيد بدك توقّف دخول الأهل؟ بيطلعوا من الصفحة فوراً.')) return; await act(() => famCall('off', { caseId: id }), 'انوقّف الدخول'); if (CUR.c.id === id) famBox() };
+}
+function famSetup(f) {
+  const { c } = CUR, id = c.id; let pw = famPw();
+  modal(`<h3>🔑 دخول الأهل — ${esc(c.ptName || '')}</h3>
+    <label>الرقم الوطني للمريض (10 أرقام)</label><input id="fnid" inputmode="numeric" maxlength="14" dir="ltr" value="${esc((f && f.nid) || '')}">
+    <label>كلمة السر للأهل (انعملت لحالها)</label><div class="row" style="gap:8px;align-items:center"><b id="fpw" dir="ltr" class="grow" style="font-size:26px;letter-spacing:5px;color:var(--navy)">${pw}</b><button class="btn ghost sm" id="fre">غيّرها ↻</button></div>
+    <div class="mut" style="margin-top:6px">النظام ما بيحفظ كلمة السر، فبنبعتها للأهل هلق بالواتساب.</div>
+    <div id="ferr"></div>
+    <button class="btn wa full" style="margin-top:14px" id="fgo">حفظ وابعت للأهل بالواتساب</button>`, (m, close) => {
+    const err = t => { m.querySelector('#ferr').innerHTML = '<div class="alert red" style="cursor:default;margin-top:10px">' + esc(t) + '</div>' };
+    m.querySelector('#fre').onclick = () => { pw = famPw(); m.querySelector('#fpw').textContent = pw };
+    m.querySelector('#fgo').onclick = async () => {
+      const nid = famNid(m.querySelector('#fnid').value);
+      if (nid.length !== 10) return err('الرقم الوطني لازم يكون 10 أرقام');
+      const b = m.querySelector('#fgo'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+      try { await famCall('set', { caseId: id, nid, pw }) } catch (e) { b.disabled = false; b.textContent = 'حفظ وابعت للأهل بالواتساب'; return err(errTxt(e)) }
+      close(); toast('انحفظ ✅'); if (CUR.c.id === id && $('#famBox')) famBox();
+      waMsg('ابعت الدخول للأهل', c.reqPhone, MSG.ahl(nid, pw));
+    };
+    if (!m.querySelector('#fnid').value) m.querySelector('#fnid').focus();
+  });
+}
 function tabSum() {
   const { c, fin } = CUR; const s = staffById(c.staffId);
   $('#tc').innerHTML = `
@@ -682,6 +730,7 @@ function tabSum() {
       <dt>المصدر</dt><dd>${esc(c.source || '—')}</dd>
       ${c.notes ? `<dt>ملاحظات</dt><dd>${esc(c.notes)}</dd>` : ''}${c.lostReason ? `<dt>سبب الإلغاء</dt><dd>${esc(c.lostReason)}</dd>` : ''}
     </dl></div>
+    <div class="card" id="famBox"><div class="mut">🔑 صفحة الأهل… <span class="spin" style="width:16px;height:16px;border-width:2px"></span></div></div>
     <h3>واتساب</h3>
     <div class="btns">
       <button class="btn wa sm" data-m="pay">تذكير دفعة</button><button class="btn wa sm" data-m="renew">عرض تجديد</button>
@@ -698,6 +747,7 @@ function tabSum() {
     await act(() => call('setStatus', { id: c.id, status: stt, lostReason: lost }), 'تمام ✅'); reload();
   });
   $('#del').onclick = async () => { if (!confirm('أكيد بدك تحذف الحالة وكل دفعاتها؟ ما في رجوع.')) return; await act(() => call('deleteCase', { id: c.id }), 'انحذفت'); up('cases') };
+  famBox();
 }
 
 function tabPt() {
