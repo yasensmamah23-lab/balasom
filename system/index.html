@@ -376,6 +376,12 @@ async function viewDash() {
 }
 
 /* ============ قائمة الحالات ============ */
+// البحث بيتجاهل الشدّة والتشكيل وأشكال الألف والتاء المربوطة، وبيقبل الأرقام العربية وأي شكل لرقم التلفون
+function srchNorm(x) {
+  return String(x || '').toLowerCase().replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0)
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+}
+function phoneDigits(x) { return srchNorm(x).replace(/\D/g, '').replace(/^00/, '').replace(/^962/, '').replace(/^0/, '') }
 async function viewCases() {
   const k = S.k; loading();
   let list; try { list = await call('listCases') } catch (e) { return viewErr(e, k) }
@@ -383,9 +389,9 @@ async function viewCases() {
   const counts = { 'الكل': list.length }; S.boot.statuses.forEach(s => counts[s] = list.filter(c => c.status === s).length);
   counts['عليها دين'] = list.filter(c => c.remaining > 0.001 && c.status !== 'ملغي' && c.status !== 'استفسار').length;
   const render = () => {
-    const q = S.q.trim();
+    const q = srchNorm(S.q.trim()), qd = /^[\d\s+\-]+$/.test(q) ? phoneDigits(q) : '';
     const rows = list.filter(c => S.filter === 'الكل' || (S.filter === 'عليها دين' ? (c.remaining > 0.001 && c.status !== 'ملغي' && c.status !== 'استفسار') : c.status === S.filter))
-      .filter(c => !q || [c.id, c.ptName, c.reqName, c.reqPhone, c.ptArea, c.staffName].join(' ').indexOf(q) >= 0);
+      .filter(c => !q || srchNorm([c.id, c.ptName, c.reqName, c.reqPhone, c.ptArea, c.staffName].join(' ')).indexOf(q) >= 0 || (qd.length >= 3 && phoneDigits(c.reqPhone).indexOf(qd) >= 0));
     $('#cl').innerHTML = rows.length ? rows.map(c => `<div class="card list-card" data-c="${esc(c.id)}">
       <div class="row"><b class="grow">${esc(c.ptName || '(بدون اسم)')}</b><span class="pill s-${esc(c.status)}">${esc(c.status)}</span></div>
       <div class="mut">${esc(c.id)} — ${esc(c.reqName)} ${c.ptArea ? '— ' + esc(c.ptArea) : ''}</div>
