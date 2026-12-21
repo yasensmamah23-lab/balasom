@@ -112,6 +112,8 @@ legend{font-weight:700;color:var(--navy);padding:0 6px}
 .tbl input{padding:6px;font-size:14px}
 img.preview{max-width:100%;border-radius:10px;display:block;margin:6px 0}
 .hint{font-size:12px;color:var(--gold2);margin-top:4px}
+.phint{color:var(--red,#b42318)}
+.phint:empty{display:none}
 .right{text-align:left}
 /* أزرار أكبر للإصبع، والتبويبات كلها ظاهرة */
 .btn.sm,.chip,header button{min-height:42px}
@@ -202,12 +204,21 @@ function modal(html, onMount) {
   if (onMount) onMount(bg.querySelector('.modal'), close);
   return close;
 }
+// الأرقام العربية (٠٧٩) من كيبورد الموبايل بتصير 079
+function latDigits(x) { return String(x || '').replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0) }
 function waNum(p) {
-  let d = String(p || '').replace(/[^\d+]/g, '').replace(/^\+/, '');
+  let d = latDigits(p).replace(/[^\d+]/g, '').replace(/^\+/, '');
   if (d.startsWith('00')) d = d.slice(2);
   if (/^07\d{8}$/.test(d)) d = '962' + d.slice(1);
   else if (/^7\d{8}$/.test(d)) d = '962' + d;
   return d;
+}
+function phoneProblem(p) {
+  if (!String(p || '').trim()) return '';
+  const d = waNum(p), raw = latDigits(p).replace(/[^\d+]/g, '');
+  if (/^962/.test(d) || /^07/.test(raw)) return /^9627[789]\d{7}$/.test(d) ? '' : 'الرقم الأردني 10 أرقام وبيبلّش بـ 077 أو 078 أو 079';
+  if (/^0/.test(d) || d.length < 10 || d.length > 15) return 'إذا الرقم برّا الأردن، اكتبه مع رمز الدولة (مثلاً +971…)';
+  return '';
 }
 function waMsg(title, phone, text, warn, onGo) {
   modal(`<h3>${esc(title)}</h3>${warn && warn.length ? `<div class="alert red" style="cursor:default"><span>⚠️</span><span><b>احكي مع الأهل تلفون قبل ما تبعت الرسالة.</b><br>بالتقرير: ${warn.map(esc).join('، ')}</span></div>` : ''}
@@ -536,6 +547,12 @@ async function openCaseForm(existing) {
     const nl = box('reqName').querySelector('label'); nl.textContent = 'اسم صاحب الطلب';
     $('#more').onclick = () => { app.querySelectorAll('.qh').forEach(e => e.classList.remove('qh')); $('#more').remove(); $('#ftitle').textContent = 'حالة جديدة'; nl.textContent = 'الاسم' };
   }
+  /* رقم الواتساب: الأرقام العربية بتتحوّل، وتنبيه إذا الرقم ناقص أو غلط */
+  ['reqPhone', 'reqPhone2'].forEach(k => {
+    const e = $('#app').querySelector(`[data-k="${k}"]`), h = document.createElement('div'); h.className = 'hint phint'; e.after(h);
+    const chk = () => { const v = latDigits(e.value); if (v !== e.value) e.value = v; h.textContent = phoneProblem(e.value) ? '⚠️ ' + phoneProblem(e.value) : '' };
+    e.addEventListener('input', chk); chk();
+  });
   $('#idf').onchange = async e => { try { c.ptIdFile = await uploadInput(e.target); $('#idok').textContent = '✅ مرفوعة' } catch (er) { } };
   $('#cancel').onclick = () => up();
   $('#save').onclick = async () => {
@@ -545,6 +562,7 @@ async function openCaseForm(existing) {
     if (type === 'visit') data.days = '1';
     data.total = Math.max(0, n(data.basePrice) - n(data.discount));
     if (!data.ptName && !data.reqName) return toast('اكتب اسم المريض أو صاحب الطلب', true);
+    if (phoneProblem(data.reqPhone) && !confirm('رقم الواتساب (' + data.reqPhone + ') شكله غلط:\n' + phoneProblem(data.reqPhone) + '\nإذا غلط، رسائل الأهل ما رح توصل. نحفظ هيك؟')) return;
     const payload = { c: data, installments: [...itb.querySelectorAll('tr')].map(tr => { const i = tr.querySelectorAll('input'); return { dueDate: i[0].value, amount: i[1].value } }) };
     const sumInst = payload.installments.reduce((a, i) => a + n(i.amount), 0);
     if (payload.installments.length && Math.abs(sumInst - data.total) > 0.01 && !confirm('مجموع الدفعات (' + fmt(sumInst) + ') مش نفس الإجمالي (' + fmt(data.total) + '). نكمّل؟')) return;
