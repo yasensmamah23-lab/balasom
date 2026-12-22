@@ -14,7 +14,7 @@ async def go():
     ok=lambda c,t:print(('✅ ' if c else '❌ ')+t)
     await g.click('#fab');await g.wait_for_selector('#more');await g.wait_for_timeout(300)
     vis=await g.evaluate("[...document.querySelectorAll('#app input,#app select,#app textarea')].filter(e=>e.offsetParent).map(e=>e.dataset.k||e.type)")
-    print('ظاهر:',vis);ok(set(vis)=={'reqName','reqPhone','ptArea','startDate'},'4 خانات + أزرار الخدمة');await g.screenshot(path='q0.png',full_page=True)
+    print('ظاهر:',vis);ok(set(vis)=={'reqName','reqPhone','ptArea','startDate','number','select-one'},'4 خانات + أزرار الخدمة + دفعوا مقدماً');await g.screenshot(path='q0.png',full_page=True)
     await g.fill('[data-k=reqName]','تجربة');await g.fill('[data-k=reqPhone]','0790000009');await g.fill('[data-k=ptArea]','الجبيهة');await g.click('[data-s="12"]')
     await g.click('#more');await g.wait_for_timeout(200)
     ok(await g.input_value('[data-k=reqName]')=='تجربة' and await g.input_value('[data-k=ptArea]')=='الجبيهة','كل التفاصيل: اللي تعبّى بيضل')
