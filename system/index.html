@@ -360,9 +360,9 @@ document.addEventListener('input', touched); document.addEventListener('click', 
 async function render(y) {
   const { v, arg } = SCR[LV - 1], k = S.k = (S.k || 0) + 1;
   S.view = v; $('#fab').style.display = S.token && (v === 'dash' || v === 'cases') ? '' : 'none';
-  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v || ((v === 'case' || v === 'form') && b.dataset.v === 'cases') || (v === 'staffOne' && b.dataset.v === 'staff')));
+  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v || ((v === 'case' || v === 'form') && b.dataset.v === 'cases') || ((v === 'staffOne' || v === 'apps') && b.dataset.v === 'staff')));
   window.scrollTo(0, 0);
-  await ({ dash: viewDash, cases: viewCases, case: viewCase, form: openCaseForm, staff: viewStaff, staffOne: viewStaffOne, settings: viewSettings })[v](arg);
+  await ({ dash: viewDash, cases: viewCases, case: viewCase, form: openCaseForm, staff: viewStaff, staffOne: viewStaffOne, apps: viewApps, settings: viewSettings })[v](arg);
   if (y && k === S.k) window.scrollTo(0, y);
 }
 function loading() { $('#app').innerHTML = '<div class="loading"><span class="spin"></span></div>' }
@@ -717,6 +717,58 @@ const MSG = {
 
 /* ============ صفحة الأهل: دخول العيلة لمريضها ============ */
 // كلمة السر بتنعمل لحالها (6 أرقام سهلة) وبتنبعت للأهل بالواتساب. النظام ما بيحفظها، بس بصمتها.
+/* ============ المتقدمين من فورم التوظيف ============ */
+function appCall(action, p) {
+  return new Promise((res, rej) => {
+    if (!window.google || !google.script) return rej(new Error('افتح النظام من رابطه'));
+    google.script.run.withSuccessHandler(r => {
+      if (r && r.ok) return res(r.data);
+      if (r && r.auth) { logoutLocal(); return rej(new Error(r.error)) }
+      rej(new Error(r ? r.error : 'خطأ'))
+    }).withFailureHandler(e => rej(e)).appAdmin(S.token, action, p || {});
+  })
+}
+async function viewApps(arg) {
+  const k = S.k; loading();
+  const [want, area] = String(arg || '').split('|');
+  const back = `<div class="row"><button class="btn ghost sm" id="bk">→ ${want ? 'الحالة' : 'الطاقم'}</button></div>`;
+  let d; try { d = await appCall('list') } catch (e) {
+    if (k !== S.k) return;
+    const m = String(e && e.message || '');
+    $('#app').innerHTML = back + `<h2 style="margin-top:10px">المتقدمين</h2><div class="card">${/appAdmin|not (a )?function|غير معروف|unknown|ما لقينا/i.test(m) ? '⚙️ الصفحة جاهزة، بس لسا ناقصها خطوة على الـApps Script (من اللابتوب). بعدها بيطلعوا المتقدمين هون لحالهم.' : esc(errTxt(e))}</div>`;
+    $('#bk').onclick = () => LV > 1 ? up() : up(want ? 'cases' : 'staff'); return;
+  }
+  if (k !== S.k) return;
+  const items = d.items || [], ar = srchNorm(area || '');
+  const near = a => !!ar && !!a.area && (srchNorm(a.area).indexOf(ar) >= 0 || ar.indexOf(srchNorm(a.area)) >= 0);
+  let f = want === 'nurse' ? 'ممرض' : want === 'companion' ? 'مرافق' : 'الكل', q = '';
+  const cnt = x => items.filter(a => x === 'المخفيين' ? a.hidden : !a.hidden && (x === 'الكل' || a.type === x)).length;
+  const draw = () => {
+    const qq = srchNorm(q.trim());
+    const rows = items.filter(a => f === 'المخفيين' ? a.hidden : !a.hidden && (f === 'الكل' || a.type === f || !a.type))
+      .filter(a => !qq || srchNorm([a.name, a.area, a.exp, a.typeRaw, a.phone].join(' ')).indexOf(qq) >= 0)
+      .sort((x, y) => (near(y) - near(x)) || (x.date < y.date ? 1 : x.date > y.date ? -1 : 0));
+    $('#al').innerHTML = rows.length ? rows.map(a => `<div class="card"><div class="row"><b class="grow">${esc(a.name || '(بدون اسم)')}</b>${a.type ? `<span class="pill">${esc(a.type)}</span>` : ''}${a.staffId ? '<span class="pill green">بالطاقم</span>' : ''}${near(a) ? '<span class="pill gold">نفس المنطقة</span>' : ''}</div>
+      <div class="mut">${[a.area, a.exp ? 'خبرة: ' + a.exp : '', a.date ? 'سجّل ' + a.date : ''].filter(Boolean).map(esc).join(' — ')}</div>
+      <div class="btns" style="margin-top:8px">${a.phone ? `<a class="btn wa sm" target="_blank" href="https://wa.me/${waNum(a.phone)}">واتساب</a>` : ''}${a.staffId ? `<button class="btn ghost sm" data-so="${esc(a.staffId)}">ملفه بالطاقم</button>` : `<button class="btn gold sm" data-add="${esc(a.key)}">ضيفه للطاقم</button>`}<button class="btn ghost sm" data-more="${esc(a.key)}">التفاصيل</button><button class="btn ghost sm" data-h="${esc(a.key)}">${a.hidden ? 'رجّعه' : 'مش مناسب'}</button></div></div>`).join('')
+      : `<div class="card empty">${items.length ? 'ما في حدا بهالفلتر' : 'ما في متقدمين بالشيت لسا'}</div>`;
+    const by = key => items.find(a => a.key === key);
+    $('#al').querySelectorAll('[data-so]').forEach(b => b.onclick = () => go('staffOne', b.dataset.so));
+    $('#al').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = by(b.dataset.add); staffForm({ name: a.name, phone: latDigits(a.phone), type: a.type || (want === 'nurse' ? 'ممرض' : 'مرافق'), area: a.area, specialty: [a.typeRaw, a.exp ? 'خبرة ' + a.exp : ''].filter(Boolean).join(' — '), active: 'نعم' }) });
+    $('#al').querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const a = by(b.dataset.more); modal(`<h3>${esc(a.name)}</h3><dl class="kv">${(a.extra || []).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><button class="btn ghost full" style="margin-top:12px" id="mx">سكّر</button>`, (m, close) => { m.querySelector('#mx').onclick = close }) });
+    $('#al').querySelectorAll('[data-h]').forEach(b => b.onclick = async () => {
+      const a = by(b.dataset.h); b.disabled = true;
+      try { await act(() => appCall(a.hidden ? 'unhide' : 'hide', { key: a.key }), a.hidden ? 'رجع للقائمة' : 'انخفى ✅'); a.hidden = !a.hidden; chips(); draw() } catch (e) { b.disabled = false }
+    });
+  };
+  const chips = () => { $('#ach').innerHTML = ['الكل', 'ممرض', 'مرافق', 'المخفيين'].map(x => `<button class="chip ${f === x ? 'on' : ''}" data-f="${x}">${x} (${cnt(x)})</button>`).join(''); $('#ach').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { f = b.dataset.f; chips(); draw() }) };
+  $('#app').innerHTML = back + `<h2 style="margin-top:10px">المتقدمين من الفورم</h2>
+    ${want ? `<div class="mut" style="margin:-6px 0 10px">مرتبين للحالة: ${want === 'nurse' ? 'ممرض' : 'مرافق'}${area ? '، واللي من ' + esc(area) + ' أول' : ''}.</div>` : '<div class="mut" style="margin:-6px 0 10px">من شيت فورم التوظيف، الأحدث أول. «ضيفه للطاقم» بيخلّيه يطلع بخانة المسؤول عن الحالة.</div>'}
+    <input id="aq" placeholder="بحث: اسم، منطقة، خبرة…" style="margin-bottom:8px"><div class="chips" id="ach"></div><div id="al"></div>`;
+  $('#bk').onclick = () => LV > 1 ? up() : up(want ? 'cases' : 'staff');
+  $('#aq').oninput = e => { q = e.target.value; draw() };
+  chips(); draw();
+}
 const AHL_URL = 'https://balsamalshifa.com/ahl';
 function famCall(action, p) {
   return new Promise((res, rej) => {
@@ -857,7 +909,8 @@ function tabTeam() {
   const { c, fin } = CUR; const s = staffById(c.staffId); const st = S.boot.settings;
   const nm = id => staffById(id).name || '—';
   $('#tc').innerHTML = `
-    <div class="card"><div class="row"><div class="grow"><div class="mut">المسؤول عن الحالة</div><b>${esc(s.name || 'ما في تعيين')}</b> ${s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : ''}</div>${s.phone ? `<button class="btn wa sm" id="nw">تفاصيل الحالة</button>` : ''}</div></div>
+    <div class="card"><div class="row"><div class="grow"><div class="mut">المسؤول عن الحالة</div><b>${esc(s.name || 'ما في تعيين')}</b> ${s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : ''}</div>${s.phone ? `<button class="btn wa sm" id="nw">تفاصيل الحالة</button>` : ''}</div>
+      <button class="btn ${s.name ? 'ghost' : 'gold'} full" id="rec" style="margin-top:10px">📋 رشّحلي حدا من المتقدمين</button></div>
     <div class="card"><div class="fin"><div><span>مستحقاته (مع البدائل)</span><b>${fmt(fin.staffOwed)}</b></div><div><span>انصرفله</span><b>${fmt(fin.staffPaid)}</b></div><div><span>ضايل للطاقم</span><b style="color:${fin.staffLeft > 0 ? 'var(--red)' : 'var(--green)'}">${fmt(fin.staffLeft)}</b></div><div><span>ربح المكتب</span><b>${fmt(fin.profit)}</b></div></div></div>
     <div class="row"><h3 class="grow">دفعات للطاقم</h3><button class="btn gold sm" id="addo">+ دفعة للطاقم</button></div>
     <div class="card">${CUR.payouts.length ? CUR.payouts.map(o => `<div class="item"><div class="grow"><b>${fmt(o.amount)} د.أ</b> <span class="mut">${esc(o.date)} — ${esc(nm(o.staffId))}</span>${o.note ? `<div class="mut">${esc(o.note)}</div>` : ''}</div><button class="btn red sm" data-xo="${esc(o.id)}">✕</button></div>`).join('') : '<div class="mut">ما في</div>'}</div>
@@ -866,6 +919,7 @@ function tabTeam() {
     <h3>سجل الاستبدال</h3>
     <div class="card">${CUR.replacements.length ? CUR.replacements.map(r => `<div class="item"><div class="grow"><b>${esc(r.date)}</b> <span class="mut">${esc(nm(r.fromStaffId))} ← ${esc(nm(r.toStaffId))}</span><div class="mut">${esc(r.reason || '')}</div></div></div>`).join('') : '<div class="mut">ما صار استبدال. لتغيير المسؤول: تعديل الحالة.</div>'}</div>`;
   if ($('#nw')) $('#nw').onclick = () => waMsg('تفاصيل الحالة للممرض', s.phone, MSG.nurse());
+  $('#rec').onclick = () => go('apps', (c.serviceType === 'companion' ? 'companion' : 'nurse') + '|' + (c.ptArea || ''));
   const staffOpts = (sel) => '<option value="">—</option>' + CUR.staff.filter(x => x.active !== 'لا').map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)} (${esc(x.type)})</option>`).join('');
   $('#addo').onclick = () => modal(`<h3>دفعة للطاقم</h3><label>لمين</label><select id="os">${staffOpts(c.staffId)}</select>
     <div class="g2"><div><label>المبلغ</label><input id="oa" type="number" inputmode="decimal" value="${fin.staffLeft > 0 ? fin.staffLeft : ''}"></div><div><label>التاريخ</label><input id="od" type="date" value="${today()}"></div></div>
@@ -948,6 +1002,7 @@ async function viewStaff() {
     $('#sl').querySelectorAll('[data-s]').forEach(e => e.onclick = () => go('staffOne', e.dataset.s));
   };
   $('#app').innerHTML = `<div class="row"><h2 class="grow">الطاقم (${list.length})</h2><button class="btn gold sm" id="adds">+ إضافة</button></div>
+    <button class="btn gold full" id="toApps" style="margin-bottom:10px">📋 المتقدمين من فورم التوظيف</button>
     <input id="sq" placeholder="بحث: اسم، رقم، منطقة، تخصص…" value="${esc(S.sq || '')}" style="margin-bottom:8px">
     <div class="chips">${['الكل', 'متاح', 'ممرض', 'مرافق', 'موقوف'].map(s => `<button class="chip ${S.staffFilter === s ? 'on' : ''}" data-f="${s}">${s}</button>`).join('')}</div>
     <div id="sl"></div>
@@ -955,6 +1010,7 @@ async function viewStaff() {
   $('#sq').oninput = e => { S.sq = e.target.value; render() };
   $('#app').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.staffFilter = b.dataset.f; $('#app').querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); render() });
   $('#adds').onclick = () => staffForm({});
+  $('#toApps').onclick = () => go('apps', '');
   $('#imp').onclick = async () => { $('#imp').disabled = true; $('#imp').innerHTML = '<span class="spin"></span>'; try { const r = await act(() => call('importStaff')); toast('انضاف ' + r.added + ' شخص ✅'); viewStaff() } catch (e) { $('#imp').disabled = false; $('#imp').textContent = 'استيراد من شيت الموظفين' } };
   render();
 }
