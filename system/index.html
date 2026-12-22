@@ -467,13 +467,14 @@ async function openCaseForm(existing) {
       <div class="hint" id="phint"></div></div>
     <input type="hidden" data-k="pkgLabel" value="${esc(c.pkgLabel || '')}">
   </fieldset>
-  <fieldset><legend>الدفعات المجدولة</legend>
-    <div class="mut">إذا الدفع على كذا دفعة، حط تاريخ ومبلغ كل وحدة. إذا فاضي = دفعة وحدة بتاريخ البداية.</div>
+  <fieldset><legend>مواعيد الدفع</legend>
+    <div class="mut">هون بتحط <b>متى لازم يدفعوا</b>، مش اللي دفعوه. إذا فاضي = دفعة وحدة بتاريخ البداية.</div>
+    <div class="hint" style="color:var(--navy)">💵 الفلوس اللي استلمتها من الأهل بتسجّلها بعد الحفظ، من تبويب «الدفعات» بالحالة.</div>
     <table class="tbl" id="it"><thead><tr><th>تاريخ الاستحقاق</th><th>المبلغ</th><th></th></tr></thead><tbody></tbody></table>
-    <div class="btns" style="margin-top:6px"><button type="button" class="btn ghost sm" id="iadd">+ دفعة</button><button type="button" class="btn ghost sm" id="isplit">قسّم شهرياً</button></div>
+    <div class="btns" style="margin-top:6px"><button type="button" class="btn ghost sm" id="iadd">+ موعد دفع</button><button type="button" class="btn ghost sm" id="isplit">قسّم شهرياً</button></div>
   </fieldset>
   <fieldset><legend>الممرض / المرافق</legend>
-    <label>المسؤول عن الحالة</label><select data-k="staffId" id="staffSel"></select>
+    <label>المسؤول عن الحالة</label><select data-k="staffId" id="staffSel"></select><div class="hint" id="staffHint"></div>
     <div class="g2"><div><label>أجرته عن الحالة</label><input data-k="staffPay" type="number" inputmode="decimal" value="${esc(c.staffPay || '')}"></div>
     <div><label>&nbsp;</label><button type="button" class="btn ghost full" id="paySug">اقتراح من الجدول</button></div></div>
     <div class="mut" id="profitLine"></div>
@@ -490,10 +491,13 @@ async function openCaseForm(existing) {
   const setv = (k, v) => { const e = $('#app').querySelector(`[data-k="${k}"]`); if (e) e.value = v };
   let type = c.serviceType, shift = String(c.shift || '24');
   const fillStaff = () => {
-    const want = type === 'companion' ? 'مرافق' : 'ممرض';
+    const want = type === 'companion' ? /مراف/ : /ممرض|تمريض/;
     const cur = val('staffId') || c.staffId || '';
-    const list = staff.filter(s => s.active !== 'لا' && (s.type === want || s.id === cur));
-    $('#staffSel').innerHTML = '<option value="">— بدون تعيين —</option>' + list.map(s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)} — ${esc(s.area || '')} ${busy[s.id] && busy[s.id] !== c.id ? '(مشغول)' : '(متاح)'}</option>`).join('');
+    const avail = staff.filter(s => s.active !== 'لا' || s.id === cur);
+    let list = avail.filter(s => want.test(s.type || '') || s.id === cur), all = false;
+    if (!list.filter(s => s.id !== cur).length && avail.length > list.length) { list = avail; all = true }
+    $('#staffSel').innerHTML = '<option value="">— بدون تعيين —</option>' + list.map(s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}${all ? ' (' + esc(s.type || '') + ')' : ''} — ${esc(s.area || '')} ${busy[s.id] && busy[s.id] !== c.id ? '(مشغول)' : '(متاح)'}</option>`).join('');
+    $('#staffHint').textContent = !avail.length ? '⚠️ ما في طاقم بالنظام لسا. ضيفهم من «الطاقم» تحت (زر + أو «استيراد من شيت الموظفين»)، وبعدها اختار من هون.' : all ? 'ما في ' + (type === 'companion' ? 'مرافقين' : 'ممرضين') + ' بالنظام، فطالعين كل الطاقم.' : '';
   };
   const recalc = (fromTable) => {
     $('#shiftBox').style.display = type === 'visit' ? 'none' : '';
@@ -738,7 +742,8 @@ function tabSum() {
       <div><span>الضايل</span><b style="color:${fin.remaining > 0 ? 'var(--red)' : 'var(--green)'}">${fmt(Math.max(0, fin.remaining))}</b></div>
       <div><span>الدفعة الجاية</span><b style="font-size:15px">${fin.nextDueDate ? fmt(fin.nextDueAmount) + ' — ' + esc(fin.nextDueDate) : '—'}</b></div>
       <div><span>آخر دفعة</span><b style="font-size:15px">${esc(fin.lastPayDate || '—')}</b></div>
-      <div><span>ربح المكتب</span><b style="font-size:15px">${fmt(fin.profit)}</b></div></div></div>
+      <div><span>ربح المكتب</span><b style="font-size:15px">${fmt(fin.profit)}</b></div></div>
+      ${fin.total > 0 ? '<button class="btn gold sm" id="toPay" style="margin-top:10px">+ سجّل دفعة استلمناها</button>' : ''}</div>
     <div class="card"><dl class="kv">
       <dt>صاحب الطلب</dt><dd>${esc(c.reqName)} ${c.reqRelation ? '(' + esc(c.reqRelation) + ')' : ''} ${c.reqExpat === 'نعم' ? '— مغترب ' + esc(c.reqCountry) : ''}</dd>
       <dt>الرقم</dt><dd><a href="tel:${esc(c.reqPhone)}">${esc(c.reqPhone)}</a> ${c.reqPhone2 ? '— طوارئ: <a href="tel:' + esc(c.reqPhone2) + '">' + esc(c.reqPhone2) + '</a>' : ''}</dd>
@@ -759,6 +764,7 @@ function tabSum() {
   const ttl = { pay: 'تذكير دفعة', renew: 'عرض تجديد', care: 'اطمئنان', nurse: 'تفاصيل الحالة للممرض', weekly: 'ملخص أسبوعي للأهل (راجعه قبل ما تبعته)', fb: 'رابط التقييم للأهل' };
   $('#tc').querySelectorAll('[data-m]').forEach(b => b.onclick = () => waMsg(ttl[b.dataset.m], b.dataset.m === 'nurse' ? s.phone : c.reqPhone, MSG[b.dataset.m]()));
   if ($('#toStaff')) $('#toStaff').onclick = e => { e.preventDefault(); go('staffOne', c.staffId) };
+  if ($('#toPay')) $('#toPay').onclick = () => { const t = document.querySelector('[data-t="pay"]'); if (t) t.click(); if ($('#addp')) $('#addp').click() };
   $('#tc').querySelectorAll('[data-st]').forEach(b => b.onclick = async () => {
     const stt = b.dataset.st; if (stt === c.status) return;
     let lost; if (stt === 'ملغي') { lost = prompt('سبب الإلغاء / عدم الحجز؟', ''); if (lost === null) return }
@@ -782,12 +788,12 @@ function tabPt() {
 function tabPay() {
   const { c, fin } = CUR; const st = S.boot.settings;
   $('#tc').innerHTML = `
-    <div class="card"><div class="fin"><div><span>الإجمالي</span><b>${fmt(fin.total)}</b></div><div><span>الضايل</span><b style="color:${fin.remaining > 0 ? 'var(--red)' : 'var(--green)'}">${fmt(Math.max(0, fin.remaining))}</b></div></div></div>
-    <h3>جدول الاستحقاق</h3><div class="card">${fin.schedule.length ? fin.schedule.map(i => `<div class="item"><div class="grow"><b>${esc(i.dueDate)}</b> <span class="mut">${esc(i.note || '')}</span></div><span>${fmt(i.amount)}</span>${i.left > 0.001 ? `<span class="pill ${i.dueDate < today() ? 'red' : 'gold'}">ضايل ${fmt(i.left)}</span>` : '<span class="pill green">✓</span>'}</div>`).join('') : '<div class="mut">ما في مبلغ للحالة</div>'}</div>
-    <div class="row"><h3 class="grow">الدفعات المستلمة</h3><button class="btn gold sm" id="addp">+ دفعة</button></div>
+    <div class="card"><div class="fin"><div><span>الإجمالي</span><b>${fmt(fin.total)}</b></div><div><span>المدفوع</span><b style="color:var(--green)">${fmt(fin.paid)}</b></div><div><span>الضايل</span><b style="color:${fin.remaining > 0 ? 'var(--red)' : 'var(--green)'}">${fmt(Math.max(0, fin.remaining))}</b></div></div></div>
+    <h3>مواعيد الدفع</h3><div class="card">${fin.schedule.length ? fin.schedule.map(i => `<div class="item"><div class="grow"><b>${esc(i.dueDate)}</b> <span class="mut">${esc(i.note || '')}</span></div><span>${fmt(i.amount)}</span>${i.left > 0.001 ? `<span class="pill ${i.dueDate < today() ? 'red' : 'gold'}">ضايل ${fmt(i.left)}</span>` : '<span class="pill green">✓</span>'}</div>`).join('') : '<div class="mut">ما في مبلغ للحالة</div>'}</div>
+    <div class="row"><h3 class="grow">الدفعات المستلمة</h3><button class="btn gold sm" id="addp">+ دفعة استلمناها</button></div>
     <div class="card">${CUR.payments.length ? CUR.payments.map(p => `<div class="item"><div class="grow"><b>${fmt(p.amount)} د.أ</b> <span class="mut">${esc(p.date)} — ${esc(p.method)}</span>${p.note ? `<div class="mut">${esc(p.note)}</div>` : ''}</div>
-      <div class="btns">${p.receiptFile ? `<button class="btn ghost sm" data-v="${esc(p.receiptFile)}">إيصاله</button>` : ''}<button class="btn sm" data-r="${esc(p.id)}">${p.pdfUrl ? 'الإيصال PDF' : 'إيصال PDF'}</button><button class="btn red sm" data-x="${esc(p.id)}">✕</button></div></div>`).join('') : '<div class="mut">ما في دفعات لسا</div>'}</div>`;
-  $('#addp').onclick = () => modal(`<h3>دفعة جديدة</h3>
+      <div class="btns">${p.receiptFile ? `<button class="btn ghost sm" data-v="${esc(p.receiptFile)}">إيصاله</button>` : ''}<button class="btn sm" data-r="${esc(p.id)}">${p.pdfUrl ? 'الإيصال PDF' : 'إيصال PDF'}</button><button class="btn red sm" data-x="${esc(p.id)}">✕</button></div></div>`).join('') : '<div class="mut">ما في دفعات لسا. كل ما تستلم فلوس من الأهل، سجّلها هون عشان يطلع المدفوع والضايل صح.</div>'}</div>`;
+  $('#addp').onclick = () => modal(`<h3>دفعة استلمناها من الأهل</h3>
     <div class="g2"><div><label>المبلغ</label><input id="pa" type="number" inputmode="decimal" value="${fin.nextDueAmount || ''}"></div><div><label>التاريخ</label><input id="pd" type="date" value="${today()}"></div></div>
     <label>طريقة الدفع</label><select id="pm"><option>كليك</option><option>كاش</option><option>تحويل بنكي</option><option>أخرى</option></select>
     <label>صورة الإيصال</label><input type="file" id="pf" accept="image/*,application/pdf">
