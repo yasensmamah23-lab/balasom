@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="بلسم">
 <link rel="manifest" href="/system/manifest.webmanifest">
 <meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <title>نظام بلسم الشفاء</title>
 <link rel="icon" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/system/icons/apple-180.png">
@@ -137,6 +138,10 @@ html.phone .modal-bg{align-items:flex-end} html.phone .modal{border-radius:18px 
 .agrp{margin-bottom:6px}.agrp>.alert{margin-bottom:0;align-items:center}.agrp .cnt{margin-inline-start:auto;background:#eef1f7;color:var(--navy);border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 .agrp .sub{display:none;padding:6px 14px 0 0}.agrp.open .sub{display:block}.agrp .sub .alert{font-size:13px;padding:7px 9px}
 .agrp .arr{color:var(--mut);font-size:12px;transition:transform .2s}.agrp.open .arr{transform:rotate(180deg)}
+/* ستارة الخصوصية: لما التطبيق يروح للخلفية، أسماء المرضى ما بتبين بقائمة التطبيقات المفتوحة */
+#veil{position:fixed;inset:0;z-index:9999;background:var(--navy);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#fff;font-size:15px}
+#veil img{width:76px;height:76px;background:#fff;border-radius:50%;padding:6px}
+html.veiled #veil{display:flex}
 </style>
 </head>
 <body>
@@ -165,6 +170,14 @@ html.phone .modal-bg{align-items:flex-end} html.phone .modal{border-radius:18px 
     de.classList.toggle('phone', on); de.style.zoom = on ? String(cw / sw) : '';
   };
   f(); addEventListener('resize', f); addEventListener('orientationchange', () => setTimeout(f, 300));
+})();
+/* ستارة الخصوصية */
+(function veil() {
+  const add = () => { if (document.getElementById('veil') || !document.body) return; const v = document.createElement('div'); v.id = 'veil'; v.innerHTML = '<img src="../assets/emblem-96.png" alt=""><div>بلسم الشفاء</div>'; document.body.appendChild(v) };
+  const on = () => { add(); document.documentElement.classList.add('veiled') }, off = () => document.documentElement.classList.remove('veiled');
+  document.addEventListener('visibilitychange', () => document.hidden ? on() : setTimeout(off, 120));
+  addEventListener('pagehide', on); addEventListener('pageshow', () => setTimeout(off, 120));
+  addEventListener('DOMContentLoaded', add);
 })();
 const EXEC_URL = 'https://script.google.com/macros/s/AKfycbwlxzCJD5d7GHP_sl1W3-loCWtkiK19V3aIa6IL4xYmAPgOkw_RiBS7lwHPiX-lTbELig/exec';
 if (!(window.google && window.google.script && window.google.script.run)) {
