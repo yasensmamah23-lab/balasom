@@ -466,6 +466,9 @@ async function openCaseForm(existing) {
       <div><label>الإجمالي</label><div class="big" id="tot">0</div></div></div>
       <div class="hint" id="phint"></div></div>
     <input type="hidden" data-k="pkgLabel" value="${esc(c.pkgLabel || '')}">
+    ${existing ? '' : `<div id="preBox"><div class="g2"><div><label>دفعوا مقدماً (إذا في)</label><input id="preAmt" type="number" inputmode="decimal" placeholder="0"></div>
+    <div><label>طريقة الدفع</label><select id="preM"><option>كليك</option><option>كاش</option><option>تحويل بنكي</option><option>أخرى</option></select></div></div>
+    <div class="mut">بتنسجّل دفعة مستلمة بتاريخ اليوم مع الحفظ.</div></div>`}
   </fieldset>
   <fieldset><legend>مواعيد الدفع</legend>
     <div class="mut">هون بتحط <b>متى لازم يدفعوا</b>، مش اللي دفعوه. إذا فاضي = دفعة وحدة بتاريخ البداية.</div>
@@ -545,7 +548,7 @@ async function openCaseForm(existing) {
   /* حالة جديدة: 5 خانات بس، والباقي مخفي مش ممسوح. «كل التفاصيل» بيفرجي النموذج كامل وبيضل اللي تعبّى */
   if (!existing) {
     const app = $('#app'), box = k => app.querySelector(`[data-k="${k}"]`).parentElement;
-    const keep = [box('reqName'), box('reqPhone'), box('ptArea'), $('#seg').previousElementSibling, $('#seg'), $('#shiftBox'), $('#visitBox'), box('startDate')];
+    const keep = [box('reqName'), box('reqPhone'), box('ptArea'), $('#seg').previousElementSibling, $('#seg'), $('#shiftBox'), $('#visitBox'), box('startDate'), $('#preBox')];
     app.querySelectorAll('fieldset, fieldset *').forEach(e => { if (!keep.some(x => x.contains(e) || e.contains(x))) e.classList.add('qh') });
     app.querySelectorAll('fieldset legend').forEach(e => e.classList.add('qh'));
     const nl = box('reqName').querySelector('label'); nl.textContent = 'اسم صاحب الطلب';
@@ -570,12 +573,16 @@ async function openCaseForm(existing) {
     const payload = { c: data, installments: [...itb.querySelectorAll('tr')].map(tr => { const i = tr.querySelectorAll('input'); return { dueDate: i[0].value, amount: i[1].value } }) };
     const sumInst = payload.installments.reduce((a, i) => a + n(i.amount), 0);
     if (payload.installments.length && Math.abs(sumInst - data.total) > 0.01 && !confirm('مجموع الدفعات (' + fmt(sumInst) + ') مش نفس الإجمالي (' + fmt(data.total) + '). نكمّل؟')) return;
+    const pre = existing ? 0 : n($('#preAmt').value);
+    if (pre < 0) return toast('مبلغ «دفعوا مقدماً» غلط', true);
+    if (pre > 0 && pre > data.total + 0.001 && !confirm(data.total ? `«دفعوا مقدماً» (${fmt(pre)}) أكبر من الإجمالي (${fmt(data.total)}). نحفظ هيك؟` : `ما في سعر للحالة لسا، وكاتب «دفعوا مقدماً» ${fmt(pre)}. نحفظ هيك؟`)) return;
     if (existing && origStaff && data.staffId !== origStaff) {
       const r = prompt('ليش تغيّر الممرض/المرافق؟ (بينسجّل بسجل الاستبدال)', '');
       if (r === null) return; payload.replaceReason = r;
     }
     $('#save').disabled = true;
-    try { const r = await act(() => call('saveCase', payload), 'انحفظت ✅'); S.dirty = false; S.caseTab = 'sum'; if (LV > 1) SCR[LV - 2].tab = 'sum'; up('case', r.id) } catch (e) { $('#save').disabled = false }
+    try { const r = await act(() => call('saveCase', payload), pre > 0 ? '' : 'انحفظت ✅'); S.dirty = false;
+      if (pre > 0) { try { await act(() => call('addPayment', { caseId: r.id, amount: pre, date: today(), method: $('#preM').value, note: 'دفعة مقدّمة', receiptFile: '' }), 'انحفظت الحالة والدفعة ✅') } catch (e) { toast('الحالة انحفظت، بس الدفعة ما انسجّلت. سجّلها من «الدفعات».', true) } } S.caseTab = 'sum'; if (LV > 1) SCR[LV - 2].tab = 'sum'; up('case', r.id) } catch (e) { $('#save').disabled = false }
   };
 }
 
