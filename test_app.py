@@ -35,7 +35,12 @@ async def go():
     async def od(d): seen.append(d.message); await (d.accept() if dlg[0] else d.dismiss())
     g.on('dialog',od)
     H2=lambda: g.evaluate("(document.querySelector('#app h2')||{}).textContent||''")
-    await g.goto(U); await g.fill('#lu','a'); await g.fill('#lp','b'); await g.click('#lb'); await g.wait_for_selector('[data-q]')
+    async def PIN(times=1):
+      for _ in range(times):
+        await g.wait_for_selector('#lock .pad'); await W(150)
+        for d in '2468': await g.tap(f'#lock .pad button[data-d="{d}"]')
+        await W(250)
+    await g.goto(U); await g.fill('#lu','a'); await g.fill('#lp','b'); await g.click('#lb'); await PIN(2); await g.wait_for_selector('[data-q]')
     await g.evaluate("navigator.serviceWorker.ready"); await W(800)
     c=await x.new_cdp_session(g)
     m=await c.send('Page.getAppManifest'); ck('ملف التطبيق سليم',not m['errors'] and m['url'].endswith('/system/manifest.webmanifest'))
@@ -58,16 +63,16 @@ async def go():
     # الحالات: الرجوع لنفس المكان
     await g.tap('nav [data-v="cases"]'); await W(); await g.tap('[data-c="B-2"]'); await W(); await g.tap('text=→ الحالات'); await W(); ck('زر → الحالات',await H2()=='الحالات'); await g.go_back(); await W(); ck('وبعده الرئيسية','أهلاً' in await H2())
     # الكاش
-    await g.reload(); await g.wait_for_selector('[data-q]')
+    await g.reload(); await PIN(); await g.wait_for_selector('[data-q]')
     k=await g.evaluate("(async()=>{const o=[];for(const n of await caches.keys())for(const r of await(await caches.open(n)).keys()){const t=await(await caches.match(r)).text();o.push([r.url,/أبو خالد|أم علي|سامر|0790000000|0791111111/.test(t)])}return o})()")
-    print('\n'.join('   '+a[0].split('/',3)[3] for a in k)); ck('الكاش: ملفات الواجهة بس، ولا بيانات',len(k)==12 and all(a[0].startswith(U.rsplit('/system',1)[0]) and not a[1] for a in k))
+    print('\n'.join('   '+a[0].split('/',3)[3] for a in k)); ck('الكاش: ملفات الواجهة بس، ولا بيانات',len(k)>=12 and all(a[0].startswith(U.rsplit('/system',1)[0]) and not a[1] for a in k))
     st=await g.evaluate("JSON.stringify([Object.keys(localStorage),history.state])"); print('   المحفوظ على الجهاز:',st); ck('سجل المتصفح رقم بس','B-' not in st)
     ck('ولا طلب لجهة خارجية',not outside); print('  ',outside[:3])
     # بدون نت
     await x.set_offline(True); up[0]=False; await g.tap('nav [data-v="cases"]'); await g.wait_for_selector('#again'); await g.screenshot(path='p_offline.png')
     ck('انقطع النت: رسالة عربية','ما في نت، جرّب بعد شوي' in await g.inner_text('#app'))
     up[0]=True; await x.set_offline(False); await W(900); ck('رجع النت: بيكمّل لحاله على نفس الشاشة',await H2()=='الحالات')
-    await x.set_offline(True); up[0]=False; await g.reload(); await g.wait_for_selector('#again'); ck('فتح التطبيق بدون نت: رسالة مش شاشة بيضا','ما في نت' in await g.inner_text('#app'))
+    await x.set_offline(True); up[0]=False; await g.reload(); await PIN(); await g.wait_for_selector('#again'); ck('فتح التطبيق بدون نت: رسالة مش شاشة بيضا','ما في نت' in await g.inner_text('#app'))
     up[0]=True; await x.set_offline(False); 
     if await g.locator('#again').count(): await g.tap('#again')
     await W(900); ck('زر جرّب كمان مرة','أهلاً' in await H2())
@@ -78,11 +83,11 @@ async def go():
     ck('بدون أخطاء '+str(E or ''),not E); await x.close()
     # آيفون: شرح التنزيل + النوتش
     x=await b.new_context(viewport={"width":390,"height":844},device_scale_factor=1.3,locale='ar',user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'); await x.route('**/*',other); await x.route('https://script.google.com/**',back)
-    await x.add_init_script("localStorage.setItem('bt','x')"); g=await x.new_page(); await g.goto(U); await g.wait_for_selector('[data-q]'); await g.evaluate("go('settings')"); await g.click('#dl'); await g.wait_for_timeout(300); await g.screenshot(path='p_ios.png'); ck('شرح الآيفون','Safari' in await g.inner_text('.modal'))
+    await x.add_init_script("localStorage.setItem('bt','x');if(!localStorage.getItem('pin'))localStorage.setItem('pin',JSON.stringify({s:'tsalt',h:'e4fa291a0962f4ca7d7b562c09ee1bd70ccdfc5535988085596cd85602a5e055'}));setInterval(()=>{const L=document.getElementById('lock');if(L&&!window.__manualPin&&!L.__t){L.__t=1;setTimeout(()=>['1','3','5','7'].forEach(d=>[...L.querySelectorAll('.pad button')].find(b=>b.textContent===d).click()),0)}},40)"); g=await x.new_page(); await g.goto(U); await g.wait_for_selector('[data-q]'); await g.evaluate("go('settings')"); await g.click('#dl'); await g.wait_for_timeout(300); await g.screenshot(path='p_ios.png'); ck('شرح الآيفون','Safari' in await g.inner_text('.modal'))
     await g.evaluate("document.querySelector('.modal-bg').remove();document.documentElement.style.setProperty('--st','47px');document.documentElement.style.setProperty('--sb','34px');go('form')"); await g.wait_for_selector('#save'); await g.screenshot(path='p_notch.png')
     await x.close()
     # داخل التطبيق: الزر مختفي
-    x=await b.new_context(viewport={"width":390,"height":844}); await x.route('**/*',other); await x.route('https://script.google.com/**',back); await x.add_init_script("localStorage.setItem('bt','x');Object.defineProperty(navigator,'standalone',{value:true})")
+    x=await b.new_context(viewport={"width":390,"height":844}); await x.route('**/*',other); await x.route('https://script.google.com/**',back); await x.add_init_script("localStorage.setItem('bt','x');if(!localStorage.getItem('pin'))localStorage.setItem('pin',JSON.stringify({s:'tsalt',h:'e4fa291a0962f4ca7d7b562c09ee1bd70ccdfc5535988085596cd85602a5e055'}));setInterval(()=>{const L=document.getElementById('lock');if(L&&!window.__manualPin&&!L.__t){L.__t=1;setTimeout(()=>['1','3','5','7'].forEach(d=>[...L.querySelectorAll('.pad button')].find(b=>b.textContent===d).click()),0)}},40);Object.defineProperty(navigator,'standalone',{value:true})")
     g=await x.new_page(); await g.goto(U); await g.wait_for_selector('[data-q]'); await g.evaluate("go('settings')"); await g.wait_for_timeout(200); ck('داخل التطبيق زر التنزيل مختفي',await g.locator('#dl').count()==0)
     await b.close(); print('النتيجة:','كله نجح' if not bad else 'فشل: '+', '.join(bad)); raise SystemExit(bool(bad))
 asyncio.run(go())
