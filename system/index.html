@@ -130,6 +130,13 @@ nav.bottom{padding-left:calc(4px + var(--sl));padding-right:calc(4px + var(--sr)
 .modal{padding-bottom:calc(24px + var(--sb))}
 .toast{top:calc(64px + var(--st))}
 .savebar{position:sticky;bottom:calc(74px + var(--sb));background:var(--cream);padding:8px 0}
+/* موبايل مفتوح بوضع «موقع سطح المكتب»: بنرجّع حجم الموبايل */
+html.phone .kpis{grid-template-columns:repeat(2,1fr)}
+html.phone .modal-bg{align-items:flex-end} html.phone .modal{border-radius:18px 18px 0 0}
+/* التنبيهات مجمّعة حسب النوع */
+.agrp{margin-bottom:6px}.agrp>.alert{margin-bottom:0;align-items:center}.agrp .cnt{margin-inline-start:auto;background:#eef1f7;color:var(--navy);border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.agrp .sub{display:none;padding:6px 14px 0 0}.agrp.open .sub{display:block}.agrp .sub .alert{font-size:13px;padding:7px 9px}
+.agrp .arr{color:var(--mut);font-size:12px;transition:transform .2s}.agrp.open .arr{transform:rotate(180deg)}
 </style>
 </head>
 <body>
@@ -150,6 +157,15 @@ nav.bottom{padding-left:calc(4px + var(--sl));padding-right:calc(4px + var(--sr)
 
 <script>
 /* لما الصفحة تنفتح من موقع المركز: بنحكي مع النظام عن طريق الرابط مباشرة */
+/* إذا كروم الموبايل فاتح الصفحة بوضع «موقع سطح المكتب» (عرض 980)، كل إشي بيصغر. بنكبّر الصفحة لعرض الموبايل */
+(function fitPhone() {
+  const f = () => {
+    const de = document.documentElement, sw = screen.width, cw = window.innerWidth;
+    const on = navigator.maxTouchPoints > 0 && sw > 0 && sw < 600 && cw > sw * 1.4;
+    de.classList.toggle('phone', on); de.style.zoom = on ? String(cw / sw) : '';
+  };
+  f(); addEventListener('resize', f); addEventListener('orientationchange', () => setTimeout(f, 300));
+})();
 const EXEC_URL = 'https://script.google.com/macros/s/AKfycbwlxzCJD5d7GHP_sl1W3-loCWtkiK19V3aIa6IL4xYmAPgOkw_RiBS7lwHPiX-lTbELig/exec';
 if (!(window.google && window.google.script && window.google.script.run)) {
   window.google = { script: { get run() {
@@ -359,7 +375,13 @@ async function viewDash() {
   let d; try { d = await call('getDashboard') } catch (e) { return viewErr(e, k) }
   if (k !== S.k) return;
   const ic = { pay: '💰', renew: '🔁', staff: '👤', contract: '📄', call: '📞', payout: '💵', license: '🪪', complaint: '⚠️', report: '🩺' };
-  const al = d.alerts.length ? d.alerts.map(a => `<div class="alert ${a.level}" data-c="${esc(a.caseId || '')}" data-s="${esc(a.staffId || '')}"><span>${ic[a.type] || '•'}</span><span>${esc(a.text)}</span></div>`).join('') : '<div class="card empty">ما في تنبيهات ✅</div>';
+  const one = a => `<div class="alert ${a.level}" data-c="${esc(a.caseId || '')}" data-s="${esc(a.staffId || '')}"><span>${ic[a.type] || '•'}</span><span>${esc(a.text)}</span></div>`;
+  /* التنبيهات مجمّعة: كل نوع سطر واحد بالعدد، وبتكبس عليه بيفتح التفاصيل. الأحمر أول */
+  const gt = { 'pay|red': 'دفعات متأخرة', 'pay|gold': 'دفعات مستحقة', staff: 'حالات بدون ممرض/مرافق', renew: 'باقات خلصت أو قرّبت', contract: 'عقود مش موقّعة', call: 'اتصالات رضا مستحقة', payout: 'دفعات للطاقم', license: 'رخص بدها متابعة', complaint: 'شكاوى مفتوحة', report: 'تقارير' };
+  const grp = []; d.alerts.forEach(a => { const key = a.type + '|' + a.level; let g = grp.find(x => x.key === key); if (!g) grp.push(g = { key, a, list: [] }); g.list.push(a) });
+  const rank = { red: 0, gold: 1 }; grp.sort((x, y) => (rank[x.a.level] ?? 2) - (rank[y.a.level] ?? 2));
+  const al = !d.alerts.length ? '<div class="card empty">ما في تنبيهات ✅</div>' : grp.map(g => g.list.length === 1 ? one(g.a) :
+    `<div class="agrp"><div class="alert ${g.a.level}" data-g="1"><span>${ic[g.a.type] || '•'}</span><span>${esc(gt[g.key] || gt[g.a.type] || String(g.a.text).split(':')[0])}</span><span class="cnt">${g.list.length}</span><span class="arr">▾</span></div><div class="sub">${g.list.map(one).join('')}</div></div>`).join('');
   const bars = (arr, max) => arr.length ? arr.map(x => `<div style="margin:6px 0"><div class="row"><span class="grow">${esc(x.k)}</span><b>${x.n}</b></div><div class="bar"><i style="width:${Math.round(x.n * 100 / (max || 1))}%"></i></div></div>`).join('') : '<div class="mut">ما في بيانات هالشهر</div>';
   const conv = {}; d.bySourceConv.forEach(x => conv[x.k] = x.n);
   $('#app').innerHTML = `
@@ -381,6 +403,7 @@ async function viewDash() {
     <div class="card"><h3 style="margin-top:0">مصدر الاستفسارات (والحجوزات)</h3>${d.bySourceAll.length ? d.bySourceAll.map(x => `<div style="margin:6px 0"><div class="row"><span class="grow">${esc(x.k)}</span><b>${x.n}</b><span class="pill green">${conv[x.k] || 0} حجز</span></div><div class="bar"><i style="width:${Math.round((conv[x.k] || 0) * 100 / x.n)}%"></i></div></div>`).join('') : '<div class="mut">ما في استفسارات هالشهر</div>'}</div>
     <div class="card"><h3 style="margin-top:0">أكثر خدمة</h3>${bars(d.topServices, d.topServices[0] && d.topServices[0].n)}</div>
     <div class="card"><h3 style="margin-top:0">أكثر منطقة</h3>${bars(d.topAreas, d.topAreas[0] && d.topAreas[0].n)}</div>`;
+  $('#app').querySelectorAll('[data-g]').forEach(e => e.onclick = () => e.parentElement.classList.toggle('open'));
   $('#app').querySelectorAll('[data-c]').forEach(e => e.onclick = () => { if (e.dataset.c) { S.caseTab = 'sum'; go('case', e.dataset.c) } else if (e.dataset.s) go('staffOne', e.dataset.s) });
   $('#app').querySelectorAll('[data-s]:not([data-c])').forEach(e => e.onclick = () => go('staffOne', e.dataset.s));
   $('#app').querySelectorAll('[data-q]').forEach(b => b.onclick = e => { e.stopPropagation(); quickDaily(b.dataset.q, b) });
