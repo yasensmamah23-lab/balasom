@@ -794,6 +794,9 @@ function tabPay() {
     <label>ملاحظة</label><input id="pn">
     <button class="btn gold full" style="margin-top:12px" id="ps">حفظ</button>`, (m, close) => {
     m.querySelector('#ps').onclick = async () => {
+      const amt = n(m.querySelector('#pa').value), left = Math.max(0, n(fin.remaining));
+      if (amt <= 0) { toast('اكتب مبلغ الدفعة', true); return }
+      if (amt > left + 0.001 && !confirm(left > 0 ? `المبلغ ${fmt(amt)} أكبر من الضايل (${fmt(left)}). نحفظ هيك؟` : `الحالة مدفوعة كاملة. نسجّل دفعة زيادة ${fmt(amt)}؟`)) return;
       m.querySelector('#ps').disabled = true;
       try {
         const file = m.querySelector('#pf').files[0] ? await uploadInput(m.querySelector('#pf')) : '';
@@ -831,12 +834,19 @@ function tabTeam() {
   $('#addo').onclick = () => modal(`<h3>دفعة للطاقم</h3><label>لمين</label><select id="os">${staffOpts(c.staffId)}</select>
     <div class="g2"><div><label>المبلغ</label><input id="oa" type="number" inputmode="decimal" value="${fin.staffLeft > 0 ? fin.staffLeft : ''}"></div><div><label>التاريخ</label><input id="od" type="date" value="${today()}"></div></div>
     <label>ملاحظة</label><input id="on"><button class="btn gold full" style="margin-top:12px" id="osv">حفظ</button>`, (m, close) => {
-    m.querySelector('#osv').onclick = async () => { await act(() => call('addPayout', { caseId: c.id, staffId: m.querySelector('#os').value, amount: m.querySelector('#oa').value, date: m.querySelector('#od').value, note: m.querySelector('#on').value }), 'انسجّلت ✅'); close(); reload() };
+    m.querySelector('#osv').onclick = async () => {
+      const bt = m.querySelector('#osv'), amt = n(m.querySelector('#oa').value), left = Math.max(0, n(fin.staffLeft));
+      if (!m.querySelector('#os').value) { toast('اختار لمين الدفعة', true); return }
+      if (amt <= 0) { toast('اكتب المبلغ', true); return }
+      if (amt > left + 0.001 && !confirm(`المبلغ ${fmt(amt)} أكبر من الضايل للطاقم (${fmt(left)}). نحفظ هيك؟`)) return;
+      bt.disabled = true;
+      try { await act(() => call('addPayout', { caseId: c.id, staffId: m.querySelector('#os').value, amount: m.querySelector('#oa').value, date: m.querySelector('#od').value, note: m.querySelector('#on').value }), 'انسجّلت ✅'); close(); reload() } catch (e) { bt.disabled = false }
+    };
   });
   $('#addl').onclick = () => modal(`<h3>يوم إجازة وبديل</h3><div class="g2"><div><label>التاريخ</label><input id="ld" type="date" value="${today()}"></div><div><label>البديل</label><select id="ls">${staffOpts('')}</select></div></div>
     <div class="g2"><div><label>أجرة البديل</label><input id="lp" type="number" inputmode="decimal" value="${st.subPay}"></div><div><label>بينضاف على الأهل</label><input id="lf" type="number" inputmode="decimal" value="0"></div></div>
     <label>ملاحظة</label><input id="ln"><button class="btn gold full" style="margin-top:12px" id="lsv">حفظ</button>`, (m, close) => {
-    m.querySelector('#lsv').onclick = async () => { await act(() => call('addLeave', { caseId: c.id, date: m.querySelector('#ld').value, staffId: c.staffId, subStaffId: m.querySelector('#ls').value, subPay: m.querySelector('#lp').value, familyCharge: m.querySelector('#lf').value, note: m.querySelector('#ln').value }), 'انسجّل ✅'); close(); reload() };
+    m.querySelector('#lsv').onclick = async () => { const bt = m.querySelector('#lsv'); bt.disabled = true; try { await act(() => call('addLeave', { caseId: c.id, date: m.querySelector('#ld').value, staffId: c.staffId, subStaffId: m.querySelector('#ls').value, subPay: m.querySelector('#lp').value, familyCharge: m.querySelector('#lf').value, note: m.querySelector('#ln').value }), 'انسجّل ✅'); close(); reload() } catch (e) { bt.disabled = false } };
   });
   $('#tc').querySelectorAll('[data-xo]').forEach(b => b.onclick = async () => { if (!confirm('تحذف؟')) return; await act(() => call('deletePayout', { id: b.dataset.xo, caseId: c.id })); reload() });
   $('#tc').querySelectorAll('[data-xl]').forEach(b => b.onclick = async () => { if (!confirm('تحذف؟')) return; await act(() => call('deleteLeave', { id: b.dataset.xl, caseId: c.id })); reload() });
