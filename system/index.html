@@ -142,6 +142,16 @@ html.phone .modal-bg{align-items:flex-end} html.phone .modal{border-radius:18px 
 #veil{position:fixed;inset:0;z-index:9999;background:var(--navy);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#fff;font-size:15px}
 #veil img{width:76px;height:76px;background:#fff;border-radius:50%;padding:6px}
 html.veiled #veil{display:flex}
+/* الرمز السريع */
+#lock{position:fixed;inset:0;z-index:9000;background:var(--cream);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px calc(20px + var(--sr,0px)) calc(20px + var(--sb,0px)) calc(20px + var(--sl,0px))}
+#lock img{width:72px;height:72px;background:#fff;border-radius:50%;padding:5px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+#lock h3{margin:4px 0 0;color:var(--navy);text-align:center}#lock .lm{color:var(--mut);font-size:14px;text-align:center;min-height:20px}
+#lock .dots{display:flex;gap:16px;direction:ltr;margin:6px 0}#lock .dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--navy)}#lock .dots i.f{background:var(--navy)}
+#lock .dots.bad{animation:shk .35s}@keyframes shk{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#lock .pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;direction:ltr}
+#lock .pad button{height:72px;border-radius:50%;border:1px solid var(--line);background:#fff;font:inherit;font-size:26px;color:var(--navy)}
+#lock .pad button.x{border:0;background:transparent;font-size:14px;color:var(--mut)}
+#lock .forgot{border:0;background:transparent;color:var(--navy);font:inherit;font-size:14px;text-decoration:underline;min-height:42px}
 </style>
 </head>
 <body>
@@ -310,6 +320,59 @@ function calcPrice(table, type, shift, days) {
 }
 
 /* ============ الدخول ============ */
+/* ============ الرمز السريع (4 أرقام على هالموبايل بس) ============ */
+// بينطلب كل ما ينفتح التطبيق، وإذا ضل بالخلفية أكثر من 5 دقايق. الرمز ما بينحفظ، بس بصمته.
+// 5 محاولات غلط = خروج ودخول بكلمة السر. «نسيت الرمز» = دخول بكلمة السر واختيار رمز جديد.
+const PIN_AWAY = 5 * 60000, PIN_TRIES = 5;
+let PIN_OK = false, PIN_HID = 0;
+const pinGet = () => { try { return JSON.parse(localStorage.getItem('pin') || 'null') } catch (e) { return null } };
+async function pinHash(salt, pin) {
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') }
+  catch (e) { let h = 0; for (const ch of salt + ':' + pin) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'x' + h }
+}
+function pinScreen(mode) {
+  return new Promise(done => {
+    document.querySelectorAll('#lock').forEach(e => e.remove());
+    const L = document.createElement('div'); L.id = 'lock'; document.body.appendChild(L);
+    let cur = '', first = '';
+    const title = () => mode === 'set' ? (first ? 'أكّد الرمز مرة ثانية' : 'اختار رمز سريع من 4 أرقام') : 'ادخل الرمز السريع';
+    L.innerHTML = `<img src="../assets/emblem-96.png" alt=""><h3 id="lt"></h3><div class="lm" id="lmsg">${mode === 'set' ? 'بتفتح فيه التطبيق على هالموبايل بدل كلمة السر' : ''}</div>
+      <div class="dots" id="ld">${'<i></i>'.repeat(4)}</div>
+      <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" data-d="${d}">${d}</button>`).join('')}<button type="button" class="x" data-d="c">مسح</button><button type="button" data-d="0">0</button><button type="button" class="x" data-d="b">⌫</button></div>
+      ${mode === 'set' ? '' : '<button type="button" class="forgot" id="lf">نسيت الرمز؟ ادخل بكلمة السر</button>'}`;
+    const msg = (t, bad) => { L.querySelector('#lmsg').textContent = t; if (bad) { const d = L.querySelector('#ld'); d.classList.remove('bad'); void d.offsetWidth; d.classList.add('bad') } };
+    const draw = () => { L.querySelector('#lt').textContent = title(); L.querySelectorAll('#ld i').forEach((e, i) => e.classList.toggle('f', i < cur.length)) };
+    const finish = () => { L.remove(); PIN_OK = true; done(true) };
+    const full = async () => {
+      if (mode === 'set') {
+        if (!first) { if (/^(\d)\1{3}$/.test(cur) || ['1234', '4321', '0123', '9876'].includes(cur)) { cur = ''; draw(); return msg('رمز سهل كثير، اختار غيره', true) } first = cur; cur = ''; draw(); return msg('') }
+        if (cur !== first) { first = ''; cur = ''; draw(); return msg('الرمزين مش نفس الشي، من جديد', true) }
+        const salt = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+        try { localStorage.setItem('pin', JSON.stringify({ s: salt, h: await pinHash(salt, cur) })); localStorage.removeItem('pinTry') } catch (e) { }
+        toast('انحفظ الرمز ✅'); return finish();
+      }
+      const p = pinGet(); if (!p) return finish();
+      if (await pinHash(p.s, cur) === p.h) { try { localStorage.removeItem('pinTry') } catch (e) { } return finish() }
+      let t = 0; try { t = +(localStorage.getItem('pinTry') || 0) + 1; localStorage.setItem('pinTry', String(t)) } catch (e) { }
+      cur = ''; draw();
+      if (t >= PIN_TRIES) { pinForget(L); return done(false) }
+      msg('الرمز غلط، ضايلك ' + (PIN_TRIES - t) + ' محاولات', true);
+    };
+    L.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+      const d = b.dataset.d;
+      if (d === 'b') cur = cur.slice(0, -1); else if (d === 'c') cur = ''; else if (cur.length < 4) cur += d;
+      draw(); if (cur.length === 4) full();
+    });
+    if (L.querySelector('#lf')) L.querySelector('#lf').onclick = () => { pinForget(L); done(false) };
+    draw();
+  });
+}
+function pinForget(L) { try { localStorage.removeItem('pin'); localStorage.removeItem('pinTry') } catch (e) { } if (L) L.remove(); PIN_OK = false; logoutLocal(); toast('ادخل بكلمة السر، وبعدها اختار رمز جديد') }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { PIN_HID = Date.now(); return }
+  if (PIN_HID && Date.now() - PIN_HID > PIN_AWAY && S.token && pinGet() && PIN_OK && !document.getElementById('lock')) { PIN_OK = false; pinScreen('ask') }
+  PIN_HID = 0;
+});
 function logoutLocal() { S.token = null; S.boot = null; S.dirty = false; S.k = (S.k || 0) + 1; document.querySelectorAll('.modal-bg').forEach(m => m.remove()); try { localStorage.removeItem('bt') } catch (e) { } showLogin() }
 function showLogin() {
   $('#hdr').style.display = 'none'; $('#nav').style.display = 'none'; $('#fab').style.display = 'none';
@@ -322,7 +385,7 @@ function showLogin() {
   const go_ = async () => {
     $('#lb').disabled = true; $('#lb').innerHTML = '<span class="spin"></span>';
     google.script.run.withSuccessHandler(r => {
-      if (r.ok) { S.token = r.token; try { localStorage.setItem('bt', r.token) } catch (e) { } start() }
+      if (r.ok) { S.token = r.token; try { localStorage.setItem('bt', r.token) } catch (e) { } PIN_OK = !!pinGet(); start() }
       else { toast(r.error, true); $('#lb').disabled = false; $('#lb').textContent = 'دخول' }
     }).withFailureHandler(e => { toast(e.message, true); $('#lb').disabled = false; $('#lb').textContent = 'دخول' }).login($('#lu').value, $('#lp').value);
   };
@@ -331,6 +394,7 @@ function showLogin() {
 }
 async function start() {
   if (!S.token) return showLogin();
+  if (!PIN_OK && !(await pinScreen(pinGet() ? 'ask' : 'set'))) return;
   try { S.boot = await call('getBoot') } catch (e) { return viewErr(e, S.k) }
   $('#hdr').style.display = ''; $('#nav').style.display = ''; $('#fab').style.display = '';
   navReset(); render();
