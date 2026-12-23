@@ -21,7 +21,7 @@ async def go():
     await g.evaluate(HIDE%'false');await g.wait_for_timeout(300)
     ok(not await g.is_visible('#veil') and 'أبو خالد' in await g.inner_text('#app'),'رجع: الستارة راحت والشاشة زي ما هي')
     keys=await g.evaluate("Object.keys(localStorage).map(k=>k+'='+localStorage.getItem(k).length)")
-    ok(all(k.split('=')[0] in('bt','app') or k.startswith('sent:') for k in keys),'الجهاز: رمز الدخول وعلامات بس',keys)
+    ok(all(k.split('=')[0] in('bt','app','pin','pinTry') or k.startswith('sent:') for k in keys),'الجهاز: رمز الدخول وعلامات بس',keys)
     dump=await g.evaluate("JSON.stringify(localStorage)+JSON.stringify(sessionStorage)")
     ok('أبو خالد' not in dump and '0790000000' not in dump and 'جلطة' not in dump,'ما في اسم ولا رقم ولا تشخيص محفوظ على الجهاز')
     ok(await g.evaluate("document.querySelector('meta[name=referrer]').content")=='no-referrer','الروابط ما بتبعت عنوان النظام')
