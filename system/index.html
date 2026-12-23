@@ -1019,11 +1019,12 @@ function tabTeam() {
   $('#tc').querySelectorAll('[data-xl]').forEach(b => b.onclick = async () => { if (!confirm('تحذف؟')) return; await act(() => call('deleteLeave', { id: b.dataset.xl, caseId: c.id })); reload() });
 }
 
+const repDay = d => { const n = dayName(d); return !n ? (d || '') : d === today() ? 'اليوم — ' + n : d === addDays(today(), -1) ? 'مبارح — ' + n : n };
 function tabRep() {
   const { c } = CUR;
   const skip = { _row: 1, _date: 1, 'رقم الحالة': 1, 'Timestamp': 1, 'طابع زمني': 1, 'الإقرار': 1, 'تاريخ التقرير': 1, 'اسم الممرض / المرافق': 1 };
   $('#tc').innerHTML = `<div class="btns" style="margin-bottom:10px"><button class="btn wa sm" id="nw">رابط التقرير للممرض</button><button class="btn wa sm" id="ww">ملخص أسبوعي للأهل</button></div>
-    ${CUR.reports.length ? CUR.reports.map((r, i) => { const bad = /طارئ|أسوأ/.test(r['التقييم العام']); return `<div class="card rep ${bad ? 'bad' : ''}"><div class="row"><b class="grow">${esc(r._date)}</b><span class="mut">${esc(r['اسم الممرض / المرافق'])}</span><span class="pill ${bad ? 'red' : 'green'}">${esc(r['التقييم العام'] || '')}</span></div>
+    ${CUR.reports.length ? CUR.reports.map((r, i) => { const bad = /طارئ|أسوأ/.test(r['التقييم العام']); return `<div class="card rep ${bad ? 'bad' : ''}"><div class="row"><b class="grow">${esc(repDay(r._date))}</b><span class="mut">${esc(r['اسم الممرض / المرافق'])}</span><span class="pill ${bad ? 'red' : 'green'}">${esc(r['التقييم العام'] || '')}</span></div>
       <dl class="kv" style="margin-top:6px">${Object.keys(r).filter(k => !skip[k] && r[k] && k !== 'التقييم العام').map(k => `<dt>${esc(k)}</dt><dd>${esc(r[k])}</dd>`).join('')}</dl>
       ${r['الإقرار'] ? '<div class="mut" style="margin-top:4px">✍️ موقّع: الإقرار مأشّر</div>' : ''}
       <button class="btn wa sm" style="margin-top:8px" data-day="${i}">${wasSent(c, r) ? 'انفتح بالواتساب ✓ ابعته مرة ثانية' : 'ابعته للأهل'}</button></div>` }).join('') : '<div class="card empty">ما وصل تقارير لسا. ابعت للممرض رابط التقرير.</div>'}`;
