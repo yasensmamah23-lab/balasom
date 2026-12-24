@@ -1050,16 +1050,32 @@ function tabFu() {
     <label>رضاهم</label><div class="seg" id="kr">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-r="${i}">${i}⭐</button>`).join('')}</div>
     <label>شو حكوا</label><textarea id="kn"></textarea><button class="btn gold full" style="margin-top:12px" id="ksv">حفظ</button>`, (m, close) => {
     let r = ''; m.querySelectorAll('#kr button').forEach(b => b.onclick = () => { r = b.dataset.r; m.querySelectorAll('#kr button').forEach(x => x.classList.toggle('on', x === b)) });
-    m.querySelector('#ksv').onclick = async () => { await act(() => call('addCall', { caseId: c.id, date: m.querySelector('#kd').value, rating: r, note: m.querySelector('#kn').value }), 'انسجّل ✅'); close(); reload() };
+    m.querySelector('#ksv').onclick = async () => {
+      const bt = m.querySelector('#ksv');
+      if (!r && !m.querySelector('#kn').value.trim()) { toast('اختار رضاهم أو اكتب شو حكوا', true); return }
+      bt.disabled = true;
+      try { await act(() => call('addCall', { caseId: c.id, date: m.querySelector('#kd').value, rating: r, note: m.querySelector('#kn').value }), 'انسجّل ✅'); close(); reload() } catch (e) { bt.disabled = false }
+    };
   });
   const compForm = (pre) => modal(`<h3>شكوى</h3><div class="g2"><div><label>التاريخ</label><input id="cd" type="date" value="${today()}"></div><div><label>المصدر</label><select id="cs">${['اتصال', 'واتساب', 'فورم الأهل', 'الممرض'].map(x => `<option ${pre && pre.source === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
     <label>الشكوى</label><textarea id="ct">${esc(pre ? pre.text : '')}</textarea><label>شو عملنا</label><textarea id="ca"></textarea>
     <label>الحالة</label><select id="cst"><option>مفتوحة</option><option>مسكّرة</option></select><button class="btn gold full" style="margin-top:12px" id="csv">حفظ</button>`, (m, close) => {
-    m.querySelector('#csv').onclick = async () => { await act(() => call('addComplaint', { caseId: c.id, date: m.querySelector('#cd').value, source: m.querySelector('#cs').value, text: m.querySelector('#ct').value, action: m.querySelector('#ca').value, status: m.querySelector('#cst').value, formRow: pre ? pre.formRow : '' }), 'انسجّلت ✅'); close(); reload() };
+    m.querySelector('#csv').onclick = async () => {
+      const bt = m.querySelector('#csv');
+      if (!m.querySelector('#ct').value.trim()) { toast('اكتب الشكوى', true); return }
+      if (m.querySelector('#cst').value === 'مسكّرة' && !m.querySelector('#ca').value.trim() && !confirm('ما كتبت شو عملنا. نسكّر الشكوى هيك؟')) return;
+      bt.disabled = true;
+      try { await act(() => call('addComplaint', { caseId: c.id, date: m.querySelector('#cd').value, source: m.querySelector('#cs').value, text: m.querySelector('#ct').value, action: m.querySelector('#ca').value, status: m.querySelector('#cst').value, formRow: pre ? pre.formRow : '' }), 'انسجّلت ✅'); close(); reload() } catch (e) { bt.disabled = false }
+    };
   });
   $('#addk').onclick = () => compForm();
   $('#tc').querySelectorAll('[data-fr]').forEach(b => b.onclick = () => { const f = CUR.feedback.find(x => String(x._row) === b.dataset.fr); compForm({ source: 'فورم الأهل', text: f['احكولنا'] || '', formRow: f._row }) });
-  $('#tc').querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { const k = CUR.complaints.find(x => x.id === b.dataset.k); modal(`<h3>متابعة الشكوى</h3><div>${esc(k.text)}</div><label>شو عملنا</label><textarea id="ua">${esc(k.action)}</textarea><label>الحالة</label><select id="us"><option>مفتوحة</option><option selected>مسكّرة</option></select><button class="btn gold full" style="margin-top:12px" id="usv">حفظ</button>`, (m, close) => { m.querySelector('#usv').onclick = async () => { await act(() => call('updateComplaint', { id: k.id, caseId: c.id, action: m.querySelector('#ua').value, status: m.querySelector('#us').value }), 'تمام ✅'); close(); reload() } }) });
+  $('#tc').querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { const k = CUR.complaints.find(x => x.id === b.dataset.k); modal(`<h3>متابعة الشكوى</h3><div>${esc(k.text)}</div><label>شو عملنا</label><textarea id="ua">${esc(k.action)}</textarea><label>الحالة</label><select id="us"><option>مفتوحة</option><option selected>مسكّرة</option></select><button class="btn gold full" style="margin-top:12px" id="usv">حفظ</button>`, (m, close) => { m.querySelector('#usv').onclick = async () => {
+    const bt = m.querySelector('#usv');
+    if (m.querySelector('#us').value === 'مسكّرة' && !m.querySelector('#ua').value.trim() && !confirm('ما كتبت شو عملنا. نسكّر الشكوى هيك؟')) return;
+    bt.disabled = true;
+    try { await act(() => call('updateComplaint', { id: k.id, caseId: c.id, action: m.querySelector('#ua').value, status: m.querySelector('#us').value }), 'تمام ✅'); close(); reload() } catch (e) { bt.disabled = false }
+  } }) });
 }
 
 function tabLog() {
