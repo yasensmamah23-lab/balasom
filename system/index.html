@@ -128,7 +128,7 @@ img.preview{max-width:100%;border-radius:10px;display:block;margin:6px 0}
 .tabs{flex-wrap:wrap;overflow:visible}
 .tab{min-height:42px;padding-inline:10px}
 .ctabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:0;justify-content:space-between}.ctabs .tab{padding-inline:7px;flex:0 0 auto}
-.sact{margin-bottom:12px}.sact .btn{flex:1}
+.sact{margin-bottom:12px}#waList[hidden]{display:none}.sact .btn{flex:1}
 .tmore{display:flex;gap:6px;margin:-6px 0 12px}.tmore[hidden]{display:none}.tmore .tab{border:1px solid var(--line);border-radius:99px;background:#fff;padding-inline:16px;color:var(--navy)}.tmore .tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 /* التطبيق على الموبايل: ما إشي بيتغطى بالنوتش أو الشريط اللي تحت */
 :root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
@@ -927,8 +927,8 @@ function tabSum() {
     <div class="card"><div class="mut" style="margin-bottom:6px">المرحلة</div>
       <div class="chips">${S.boot.statuses.map(x => `<button class="chip ${x === c.status ? 'on' : ''}" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
     <div class="card" id="famBox"><div class="mut">🔑 صفحة الأهل… <span class="spin" style="width:16px;height:16px;border-width:2px"></span></div></div>
-    <h3>واتساب</h3>
-    <div class="btns">
+    <button class="btn wa full" id="waMore" aria-expanded="false" style="margin-top:4px">💬 رسالة واتساب ▾</button>
+    <div class="btns" id="waList" hidden style="margin-top:8px">
       <button class="btn wa sm" data-m="pay">تذكير دفعة</button><button class="btn wa sm" data-m="renew">عرض تجديد</button>
       <button class="btn wa sm" data-m="care">اطمئنان</button><button class="btn wa sm" data-m="nurse">تفاصيل للممرض</button>
       <button class="btn wa sm" data-m="weekly">ملخص أسبوعي</button><button class="btn wa sm" data-m="fb">رابط التقييم</button>
@@ -937,6 +937,7 @@ function tabSum() {
   const ttl = { pay: 'تذكير دفعة', renew: 'عرض تجديد', care: 'اطمئنان', nurse: 'تفاصيل الحالة للممرض', weekly: 'ملخص أسبوعي للأهل (راجعه قبل ما تبعته)', fb: 'رابط التقييم للأهل' };
   $('#tc').querySelectorAll('[data-m]').forEach(b => b.onclick = () => waMsg(ttl[b.dataset.m], b.dataset.m === 'nurse' ? s.phone : c.reqPhone, MSG[b.dataset.m]()));
   if ($('#toStaff')) $('#toStaff').onclick = e => { e.preventDefault(); go('staffOne', c.staffId) };
+  $('#waMore').onclick = () => { const l = $('#waList'); l.hidden = !l.hidden; $('#waMore').setAttribute('aria-expanded', !l.hidden); $('#waMore').textContent = '💬 رسالة واتساب ' + (l.hidden ? '▾' : '▴') };
   if ($('#sumDaily')) $('#sumDaily').onclick = () => quickDaily(c.id, $('#sumDaily'));
   if ($('#toPay')) $('#toPay').onclick = () => { const t = document.querySelector('[data-t="pay"]'); if (t) t.click(); if ($('#addp')) $('#addp').click() };
   $('#tc').querySelectorAll('[data-st]').forEach(b => b.onclick = async () => {
