@@ -903,6 +903,58 @@ function famSetup(f) {
     if (!m.querySelector('#fnid').value) m.querySelector('#fnid').focus();
   });
 }
+/* ===== صفحة الطاقم: دخول المرافق/الممرض + ملاحظة الإدارة إله ===== */
+const TQ_URL = 'https://balsamalshifa.com/taqm';
+function tqCall(action, p) {
+  return new Promise((res, rej) => {
+    if (!window.google || !google.script) return rej(new Error('افتح النظام من رابطه'));
+    google.script.run.withSuccessHandler(r => {
+      if (r && r.ok) return res(r.data);
+      if (r && r.auth) { logoutLocal(); return rej(new Error(r.error)) }
+      rej(new Error(r ? r.error : 'خطأ'))
+    }).withFailureHandler(e => rej(e)).staffAdmin(S.token, action, p || {});
+  })
+}
+const tqSoon = e => /staffAdmin|not (a )?function|غير معروف|unknown/i.test(String((e && e.message) || e || ''));
+const tqMsg = (s, phone, pin) => `مرحبا ${s.name || ''} 🤍\nصار عندك صفحة خاصة فيك في بلسم الشفاء، من موبايلك:\n- تفاصيل حالتك وعنوانها ودوامك\n- ملاحظات الإدارة إلك\n- وبتبعت التقرير اليومي من هناك\n\nادخل من هون:\n${TQ_URL}\n- رقمك: ${phone}\n- الرمز: ${pin}\n\nاحفظ هالرسالة، وبتقدر تغيّر الرمز من جوّا الصفحة. لأي سؤال: 0789188998\nبلسم الشفاء للتمريض المنزلي`;
+async function tqBox(s) {
+  const box = $('#tqBox'); if (!box) return;
+  let f; try { f = await tqCall('get', { staffId: s.id }) } catch (e) { if ($('#tqBox')) $('#tqBox').innerHTML = '<div class="mut">🔑 صفحة الطاقم: ' + (tqSoon(e) ? 'جاهزة، بس ناقصها خطوة على الـApps Script (من اللابتوب).' : esc(errTxt(e))) + '</div>'; return }
+  if (!$('#tqBox')) return;
+  const on = !!(f && f.hasPin && f.active !== 'لا'), off = s.active === 'لا';
+  $('#tqBox').innerHTML = `<div class="row"><b class="grow">🔑 صفحة الطاقم</b>${on ? '<span class="pill green">مفعّلة</span>' : f ? '<span class="pill gold">موقّفة</span>' : ''}</div>
+    <div class="mut" style="margin:6px 0 10px">${on ? 'بيدخل برقم <b dir="ltr">' + esc(f.phone) + '</b> والرمز اللي انبعتله. بيشوف حالته وبيبعت التقرير اليومي. ما بيشوف أسعار ولا دفعات ولا رقم الأهل.' : 'من موبايله بيشوف تفاصيل حالته ودوامه وملاحظاتك، وبيبعت التقرير اليومي.'}${off ? '<br>⚠️ مكتوب «مش شغّال معنا»: ما بيقدر يدخل.' : ''}</div>
+    ${on ? '<div class="btns"><button class="btn wa sm" id="tqNew">رمز جديد وابعته</button><button class="btn red sm" id="tqOff">وقّف الدخول</button></div>' : '<button class="btn gold full" id="tqNew">فعّل صفحته وابعتله الدخول</button>'}`;
+  $('#tqNew').onclick = () => tqSetup(s, f);
+  if (on) $('#tqOff').onclick = async () => { if (!confirm('أكيد بدك توقّف دخوله؟ بيطلع من الصفحة فوراً.')) return; await act(() => tqCall('off', { staffId: s.id }), 'انوقّف الدخول'); tqBox(s) };
+}
+function tqSetup(s, f) {
+  let pin = famPw();
+  modal(`<h3>🔑 دخول ${esc(s.name || '')}</h3>
+    <label>رقم موبايله</label><input id="tph" type="tel" inputmode="numeric" dir="ltr" value="${esc((f && f.phone) || s.phone || '')}">
+    <label>الرمز (انعمل لحاله)</label><div class="row" style="gap:8px;align-items:center"><b id="tpin" dir="ltr" class="grow" style="font-size:26px;letter-spacing:5px;color:var(--navy)">${pin}</b><button class="btn ghost sm" id="tre">غيّره ↻</button></div>
+    <div class="mut" style="margin-top:6px">النظام ما بيحفظ الرمز، فبنبعته هلق بالواتساب.</div><div id="terr"></div>
+    <button class="btn wa full" style="margin-top:14px" id="tgo">حفظ وابعتله بالواتساب</button>`, (m, close) => {
+    const err = t => { m.querySelector('#terr').innerHTML = '<div class="alert red" style="cursor:default;margin-top:10px">' + esc(t) + '</div>' };
+    m.querySelector('#tre').onclick = () => { pin = famPw(); m.querySelector('#tpin').textContent = pin };
+    m.querySelector('#tgo').onclick = async () => {
+      const b = m.querySelector('#tgo'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+      let r; try { r = await tqCall('set', { staffId: s.id, phone: m.querySelector('#tph').value, pin }) } catch (e) { b.disabled = false; b.textContent = 'حفظ وابعتله بالواتساب'; return err(errTxt(e)) }
+      close(); toast('انحفظ ✅'); tqBox(s);
+      waMsg('ابعت الدخول لـ' + (s.name || ''), r.phone, tqMsg(s, r.phone, pin));
+    };
+  });
+}
+async function tqNoteBox() {
+  const { c } = CUR, id = c.id; const box = $('#tqNote'); if (!box) return;
+  let note; try { note = await tqCall('noteGet', { caseId: id }) } catch (e) { if ($('#tqNote') && CUR.c.id === id) $('#tqNote').innerHTML = '<div class="mut">📌 ملاحظة للمرافق: ' + (tqSoon(e) ? 'ناقصها خطوة على الـApps Script (من اللابتوب).' : esc(errTxt(e))) + '</div>'; return }
+  if (!$('#tqNote') || CUR.c.id !== id) return;
+  $('#tqNote').innerHTML = `<div class="row"><b class="grow">📌 ملاحظة للمرافق</b><button class="btn ghost sm" id="tqNe">${note ? 'تعديل ✎' : '+ اكتب'}</button></div>
+    <div class="${note ? '' : 'mut'}" style="margin-top:6px;white-space:pre-line">${note ? esc(note) : 'بتطلع للمرافق أو الممرض بأول صفحة حالته (تعليمات، ممنوعات، تنبيهات).'}</div>`;
+  $('#tqNe').onclick = () => modal(`<h3>📌 ملاحظة للمرافق</h3><div class="mut">بيشوفها بصفحته. ما تكتب أسعار أو أرقام الأهل.</div><textarea id="tqNt" style="min-height:120px;margin-top:8px">${esc(note || '')}</textarea><button class="btn gold full" style="margin-top:12px" id="tqNs">حفظ</button>`, (m, close) => {
+    m.querySelector('#tqNs').onclick = async () => { const b = m.querySelector('#tqNs'); b.disabled = true; try { await act(() => tqCall('noteSet', { caseId: id, note: m.querySelector('#tqNt').value }), 'انحفظت ✅'); close(); if (CUR.c.id === id) tqNoteBox() } catch (e) { b.disabled = false } };
+  });
+}
 function tabSum() {
   const { c, fin } = CUR; const s = staffById(c.staffId);
   const daily = /شغ/.test(c.status || '') && c.serviceType !== 'visit';
@@ -927,6 +979,7 @@ function tabSum() {
     <div class="card"><div class="mut" style="margin-bottom:6px">المرحلة</div>
       <div class="chips">${S.boot.statuses.map(x => `<button class="chip ${x === c.status ? 'on' : ''}" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
     <div class="card" id="famBox"><div class="mut">🔑 صفحة الأهل… <span class="spin" style="width:16px;height:16px;border-width:2px"></span></div></div>
+    <div class="card" id="tqNote"><div class="mut">📌 ملاحظة للمرافق… <span class="spin" style="width:16px;height:16px;border-width:2px"></span></div></div>
     <button class="btn wa full" id="waMore" aria-expanded="false" style="margin-top:4px">💬 رسالة واتساب ▾</button>
     <div class="btns" id="waList" hidden style="margin-top:8px">
       <button class="btn wa sm" data-m="pay">تذكير دفعة</button><button class="btn wa sm" data-m="renew">عرض تجديد</button>
@@ -947,6 +1000,7 @@ function tabSum() {
   });
   $('#del').onclick = async () => { if (!confirm('أكيد بدك تحذف الحالة وكل دفعاتها؟ ما في رجوع.')) return; await act(() => call('deleteCase', { id: c.id }), 'انحذفت'); up('cases') };
   famBox();
+  tqNoteBox();
 }
 
 function tabPt() {
@@ -1157,10 +1211,12 @@ async function viewStaffOne(id) {
     <div class="card"><dl class="kv"><dt>النوع</dt><dd>${esc(s.type)}</dd><dt>الرقم</dt><dd><a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></dd><dt>المنطقة</dt><dd>${esc(s.area)}</dd>
       <dt>التخصص</dt><dd>${esc(s.specialty)}</dd><dt>المزاولة</dt><dd>${esc(s.licenseNo || '')} ${lic}</dd><dt>التقييم</dt><dd>${s.rating ? '⭐'.repeat(n(s.rating)) : '—'}</dd><dt>شغّال معنا</dt><dd>${esc(s.active)}</dd>${s.notes ? `<dt>ملاحظات</dt><dd>${esc(s.notes)}</dd>` : ''}</dl>
       <div class="btns" style="margin-top:10px">${s.phone ? `<a class="btn wa sm" target="_blank" href="https://wa.me/${waNum(s.phone)}">واتساب</a>` : ''}${s.idFile ? '<button class="btn ghost sm" id="vi">🪪 الهوية</button>' : ''}${s.licenseFile ? '<button class="btn ghost sm" id="vl">📄 المزاولة</button>' : ''}</div></div>
+    <div class="card" id="tqBox"><div class="mut">🔑 صفحة الطاقم… <span class="spin" style="width:16px;height:16px;border-width:2px"></span></div></div>
     <h3>حالاته</h3><div class="card">${d.cases.length ? d.cases.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.startDate)} ← ${esc(c.endDate)}</div></div><span class="pill s-${esc(c.status)}">${esc(c.status)}</span></div>`).join('') : '<div class="mut">ما في حالات</div>'}</div>
     <h3>اللي انصرفله</h3><div class="card">${d.payouts.length ? d.payouts.map(o => `<div class="item"><div class="grow">${esc(o.date)} — حالة ${esc(o.caseId)}</div><b>${fmt(o.amount)}</b></div>`).join('') : '<div class="mut">ما في</div>'}</div>
     ${d.repl.length ? `<h3>استبدالات</h3><div class="card">${d.repl.map(r => `<div class="item"><div class="grow">${esc(r.date)} — حالة ${esc(r.caseId)} ${r.fromStaffId === id ? '(انسحب)' : '(استلم)'}<div class="mut">${esc(r.reason)}</div></div></div>`).join('')}</div>` : ''}`;
   $('#ed').onclick = () => staffForm(s);
+  tqBox(s);
   if ($('#vi')) $('#vi').onclick = () => viewFile(s.idFile);
   if ($('#vl')) $('#vl').onclick = () => viewFile(s.licenseFile);
   $('#app').querySelectorAll('[data-c]').forEach(e => e.onclick = () => { S.caseTab = 'sum'; go('case', e.dataset.c) });
