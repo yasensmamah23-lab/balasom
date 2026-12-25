@@ -73,6 +73,11 @@ h3{font-size:15px;margin:16px 0 8px;color:var(--navy)}
 .btn.wa{background:#1fa855;color:#fff}
 .btn.sm{padding:6px 10px;font-size:13px}
 .btn.full{width:100%}
+.btn{min-height:44px;border-radius:12px;font-weight:600;letter-spacing:0;box-shadow:0 1px 2px rgba(13,50,100,.14);transition:transform .08s,filter .15s,box-shadow .15s;-webkit-tap-highlight-color:transparent;user-select:none}
+.btn.ghost,.btn.red{box-shadow:none}
+.btn:active{transform:scale(.97);filter:brightness(.93)}
+.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn:disabled{opacity:.55;cursor:default;transform:none;filter:none}
 .btns{display:flex;gap:6px;flex-wrap:wrap}
 label{display:block;font-size:13px;color:#4b5563;margin:10px 0 4px}
 input,select,textarea{width:100%;border:1px solid #d9d5c7;border-radius:10px;padding:10px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
