@@ -5,14 +5,19 @@ exec(open('test_screens.py').read().split('SM="""')[0])
 exec([l for l in open('test_screens.py').read().splitlines() if l.startswith('M=')][0])
 M0=M.replace("if(!localStorage.getItem('pin'))","if(!sessionStorage.getItem('keep')&&false)")   # بدون رمز محفوظ
 M0="window.__manualPin=1;"+M0
-import asyncio
+import asyncio,threading,http.server,functools
+# الرمز بينحفظ بـlocalStorage، وكروم على file:// أحياناً بيضيّعه مع reload، فبنفتح الصفحة من سيرفر محلي
+_SYSP=os.path.abspath(os.environ.get('SYS','index.html'));_ROOT=os.path.dirname(os.path.dirname(_SYSP))
+_H=functools.partial(http.server.SimpleHTTPRequestHandler,directory=_ROOT);_H.log_message=lambda *a:None
+_srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),_H);threading.Thread(target=_srv.serve_forever,daemon=True).start()
+HPAGE='http://127.0.0.1:%d/%s/%s'%(_srv.server_port,os.path.basename(os.path.dirname(_SYSP)),os.path.basename(_SYSP))
 from playwright.async_api import async_playwright
 R=[]
 def ok(c,t,x=''): R.append(c);print(('✅ ' if c else '❌ ')+t,x)
 async def go():
   async with async_playwright() as p:
     b=await p.chromium.launch(executable_path="/usr/bin/google-chrome");x=await b.new_context(viewport={"width":390,"height":844},locale='ar');g=await x.new_page();E=[]
-    g.on('pageerror',lambda e:E.append(str(e)));await g.add_init_script(M0);await g.goto(PAGE);await g.wait_for_timeout(800)
+    g.on('pageerror',lambda e:E.append(str(e)));await g.add_init_script(M0);await g.goto(HPAGE);await g.wait_for_timeout(800)
     async def typ(code):
       for d in code: await g.click(f'#lock .pad button[data-d="{d}"]')
       await g.wait_for_timeout(250)
