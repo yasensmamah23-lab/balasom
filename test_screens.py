@@ -18,6 +18,7 @@ async def go():
     await shot('dash');await g.evaluate("go('cases')");await shot('cases')
     await g.evaluate("S.caseTab='sum';go('case','B-1')");await shot('sum')
     for t in('pt','pay','team','fu'):
+      if t=='fu': await g.click('#tmore')   # المتابعة والسجل تحت «المزيد»
       await g.click(f'[data-t="{t}"]');await shot(t)
     await g.click('#edit');await shot('form');print('fields',await g.evaluate("document.querySelectorAll('input,select,textarea').length"))
     await g.evaluate("document.querySelectorAll('.modal-bg').forEach(e=>e.remove());go('settings')");await shot('settings');print('errors',E);print(await g.evaluate("__calls.join()"));await b.close()
