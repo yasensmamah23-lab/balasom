@@ -127,6 +127,9 @@ img.preview{max-width:100%;border-radius:10px;display:block;margin:6px 0}
 .btn.sm{display:inline-flex;align-items:center;justify-content:center;padding-inline:14px}
 .tabs{flex-wrap:wrap;overflow:visible}
 .tab{min-height:42px;padding-inline:10px}
+.ctabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:0;justify-content:space-between}.ctabs .tab{padding-inline:7px;flex:0 0 auto}
+.sact{margin-bottom:12px}.sact .btn{flex:1}
+.tmore{display:flex;gap:6px;margin:-6px 0 12px}.tmore[hidden]{display:none}.tmore .tab{border:1px solid var(--line);border-radius:99px;background:#fff;padding-inline:16px;color:var(--navy)}.tmore .tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 /* التطبيق على الموبايل: ما إشي بيتغطى بالنوتش أو الشريط اللي تحت */
 :root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 body{padding-bottom:calc(96px + var(--sb))}
@@ -704,6 +707,7 @@ function staffById(id) { return (CUR.staff || []).find(s => s.id === id) || {} }
 function renderCase() {
   const { c, fin } = CUR; const st = S.boot.settings;
   const tabs = [['sum', 'ملخص'], ['pt', 'المريض'], ['pay', 'الدفعات'], ['team', 'الطاقم'], ['rep', 'التقارير (' + CUR.reports.length + ')'], ['fu', 'المتابعة'], ['log', 'السجل']];
+  const tb = t => `<button class="tab ${S.caseTab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`, moreOn = ['fu', 'log'].includes(S.caseTab);
   const miss = /ملغي|منته|انته/.test(c.status || '') ? [] : [[!c.ptName, 'اسم المريض'], [!c.ptAddress && !c.ptLocation, 'العنوان'], [!c.ptDiagnosis, 'التشخيص'], [!n(c.total || (fin && fin.total)), 'السعر']].filter(x => x[0]).map(x => x[1]);
   const svc = c.serviceType === 'visit' ? 'زيارة: ' + (c.visitProc || '') : (SVC[c.serviceType] || '') + ' — ' + (c.shift === '24' ? 'مقيم 24 ساعة' : c.shift + ' ساعات');
   $('#app').innerHTML = `
@@ -711,11 +715,13 @@ function renderCase() {
     <h2 style="margin-top:10px">${esc(c.ptName || '(بدون اسم)')} <span class="pill s-${esc(c.status)}">${esc(c.status)}</span></h2>
     <div class="mut" style="margin:-8px 0 10px">${esc(c.id)} — ${esc(svc)}</div>
     ${miss.length ? `<div class="alert gold" id="miss"><span>📝</span><span class="grow">ناقص معلومات: ${miss.join('، ')}</span><button class="btn gold sm" id="missGo">كمّل المعلومات</button></div>` : ''}
-    <div class="tabs">${tabs.map(t => `<button class="tab ${S.caseTab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>
+    <div class="tabs ctabs">${tabs.slice(0, 5).map(tb).join('')}<button class="tab ${moreOn ? 'on' : ''}" id="tmore" aria-expanded="${moreOn}">${moreOn ? tabs.find(t => t[0] === S.caseTab)[1] : 'المزيد'} ▾</button></div>
+    <div class="tmore" id="tm"${moreOn ? '' : ' hidden'}>${tabs.slice(5).map(tb).join('')}</div>
     <div id="tc"></div>`;
   $('#edit').onclick = () => go('form', CUR);
   if (miss.length) $('#missGo').onclick = () => go('form', CUR);
-  $('#app').querySelectorAll('.tab').forEach(b => b.onclick = () => { S.caseTab = b.dataset.t; renderCase() });
+  $('#app').querySelectorAll('.tab[data-t]').forEach(b => b.onclick = () => { S.caseTab = b.dataset.t; renderCase() });
+  $('#tmore').onclick = () => { const m = $('#tm'); m.hidden = !m.hidden; $('#tmore').setAttribute('aria-expanded', !m.hidden) };
   ({ sum: tabSum, pt: tabPt, pay: tabPay, team: tabTeam, rep: tabRep, fu: tabFu, log: tabLog })[S.caseTab]();
 }
 const reload = async () => { const k = S.k, d = await call('getCase', { id: CUR.c.id }); if (k === S.k) { CUR = d; renderCase() } };
@@ -899,16 +905,16 @@ function famSetup(f) {
 }
 function tabSum() {
   const { c, fin } = CUR; const s = staffById(c.staffId);
+  const daily = /شغ/.test(c.status || '') && c.serviceType !== 'visit';
   $('#tc').innerHTML = `
-    <div class="card"><div class="mut" style="margin-bottom:6px">المرحلة</div>
-      <div class="chips">${S.boot.statuses.map(x => `<button class="chip ${x === c.status ? 'on' : ''}" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
+    ${daily || fin.total > 0 ? `<div class="btns sact">${daily ? '<button class="btn wa" id="sumDaily">📋 تقرير اليوم</button>' : ''}${fin.total > 0 ? '<button class="btn gold" id="toPay">+ سجّل دفعة استلمناها</button>' : ''}</div>` : ''}
     <div class="card"><div class="fin">
       <div><span>الإجمالي</span><b>${fmt(fin.total)}</b></div><div><span>المدفوع</span><b style="color:var(--green)">${fmt(fin.paid)}</b></div>
       <div><span>الضايل</span><b style="color:${fin.remaining > 0 ? 'var(--red)' : 'var(--green)'}">${fmt(Math.max(0, fin.remaining))}</b></div>
       <div><span>الدفعة الجاية</span><b style="font-size:15px">${fin.nextDueDate ? fmt(fin.nextDueAmount) + ' — ' + esc(fin.nextDueDate) : '—'}</b></div>
       <div><span>آخر دفعة</span><b style="font-size:15px">${esc(fin.lastPayDate || '—')}</b></div>
       <div><span>ربح المكتب</span><b style="font-size:15px">${fmt(fin.profit)}</b></div></div>
-      ${fin.total > 0 ? '<button class="btn gold sm" id="toPay" style="margin-top:10px">+ سجّل دفعة استلمناها</button>' : ''}</div>
+</div>
     <div class="card"><dl class="kv">
       <dt>صاحب الطلب</dt><dd>${esc(c.reqName)} ${c.reqRelation ? '(' + esc(c.reqRelation) + ')' : ''} ${c.reqExpat === 'نعم' ? '— مغترب ' + esc(c.reqCountry) : ''}</dd>
       <dt>الرقم</dt><dd><a href="tel:${esc(c.reqPhone)}">${esc(c.reqPhone)}</a> ${c.reqPhone2 ? '— طوارئ: <a href="tel:' + esc(c.reqPhone2) + '">' + esc(c.reqPhone2) + '</a>' : ''}</dd>
@@ -918,6 +924,8 @@ function tabSum() {
       <dt>المصدر</dt><dd>${esc(c.source || '—')}</dd>
       ${c.notes ? `<dt>ملاحظات</dt><dd>${esc(c.notes)}</dd>` : ''}${c.lostReason ? `<dt>سبب الإلغاء</dt><dd>${esc(c.lostReason)}</dd>` : ''}
     </dl></div>
+    <div class="card"><div class="mut" style="margin-bottom:6px">المرحلة</div>
+      <div class="chips">${S.boot.statuses.map(x => `<button class="chip ${x === c.status ? 'on' : ''}" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
     <div class="card" id="famBox"><div class="mut">🔑 صفحة الأهل… <span class="spin" style="width:16px;height:16px;border-width:2px"></span></div></div>
     <h3>واتساب</h3>
     <div class="btns">
@@ -929,6 +937,7 @@ function tabSum() {
   const ttl = { pay: 'تذكير دفعة', renew: 'عرض تجديد', care: 'اطمئنان', nurse: 'تفاصيل الحالة للممرض', weekly: 'ملخص أسبوعي للأهل (راجعه قبل ما تبعته)', fb: 'رابط التقييم للأهل' };
   $('#tc').querySelectorAll('[data-m]').forEach(b => b.onclick = () => waMsg(ttl[b.dataset.m], b.dataset.m === 'nurse' ? s.phone : c.reqPhone, MSG[b.dataset.m]()));
   if ($('#toStaff')) $('#toStaff').onclick = e => { e.preventDefault(); go('staffOne', c.staffId) };
+  if ($('#sumDaily')) $('#sumDaily').onclick = () => quickDaily(c.id, $('#sumDaily'));
   if ($('#toPay')) $('#toPay').onclick = () => { const t = document.querySelector('[data-t="pay"]'); if (t) t.click(); if ($('#addp')) $('#addp').click() };
   $('#tc').querySelectorAll('[data-st]').forEach(b => b.onclick = async () => {
     const stt = b.dataset.st; if (stt === c.status) return;
