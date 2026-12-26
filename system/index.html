@@ -60,6 +60,7 @@ h3{font-size:15px;margin:16px 0 8px;color:var(--navy)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;white-space:nowrap;color:var(--ink)}
 .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.cal .chip{padding:0;border-radius:12px}.cal .chip:disabled{opacity:.3}.cal .h{text-align:center;font-size:12px;color:var(--mut)}
 .tabs{display:flex;gap:4px;overflow-x:auto;margin:0 -14px 12px;padding:0 14px;border-bottom:1px solid var(--line)}
 .tab{background:none;border:0;border-bottom:3px solid transparent;font:inherit;font-size:14px;padding:9px 10px;white-space:nowrap;color:var(--mut)}
 .tab.on{color:var(--navy);border-bottom-color:var(--gold);font-weight:700}
@@ -761,8 +762,8 @@ async function quickDaily(id, btn) {
     CUR = await act(() => call('getCase', { id }));
     const r = CUR.reports.find(x => x._date === today()) || CUR.reports.find(x => x._date === addDays(today(), -1) && !wasSent(CUR.c, x)), s = staffById(CUR.c.staffId);
     if (r) sendDaily(r, () => { btn.textContent = 'انفتح ✓' });
-    else { const w = workDaysOn(CUR.c, today()), dn = dayName(today()).split(' ')[0];
-      if (w.length && w.indexOf(WD.indexOf(dn)) < 0) toast('اليوم ' + dn + ' مش يوم دوام لـ' + (CUR.c.ptName || 'هالحالة') + '. دوامها: ' + wdTxt(w));
+    else { const w = offDay(CUR.c, today()), dn = dayName(today()).split(' ')[0];
+      if (w) toast('اليوم ' + dn + ' مش يوم دوام لـ' + (CUR.c.ptName || 'هالحالة') + '. ' + w);
       else waMsg('تقرير اليوم لسا ما وصل. ذكّر ' + (s.name || 'الطاقم'), s.phone, MSG.remind()) }
   } catch (e) { }
   btn.disabled = false; btn.textContent = old;
@@ -1002,12 +1003,16 @@ function extBox() {
 }
 const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], WD_S = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const wdTxt = a => a.map(i => WD[i]).join('، ');
-// أيام الدوام بتاريخ معيّن من سطر التمديد بالملاحظات («🔁 تمديد … من A لـ B … أيام الدوام: …»). [] = كل يوم
-function workDaysOn(c, date) {
-  let out = [];
+// يوم عطلة بتاريخ معيّن؟ من سطر التمديد بالملاحظات («🔁 تمديد … من A لـ B … أيام الدوام: …» أو «… التواريخ: …»).
+// بيرجّع null إذا يوم دوام (أو ما في جدول)، وإلا جملة بتشرح الدوام
+function offDay(c, date) {
+  let out = null;
   String((c && c.notes) || '').split('\n').forEach(l => {
     const m = l.match(/🔁 تمديد.*?من (\d{4}-\d\d-\d\d) لـ (\d{4}-\d\d-\d\d)/); if (!m || date < m[1] || date > m[2]) return;
-    const w = l.match(/أيام الدوام: ([^(]+)/); out = w ? w[1].split('،').map(x => WD.indexOf(x.trim())).filter(i => i >= 0) : [];
+    out = null;
+    const t = (l.split('التواريخ: ')[1] || '').split(' (')[0], w = l.match(/أيام الدوام: ([^(]+)/);
+    if (t) { const L = t.match(/\d{4}-\d\d-\d\d/g) || [], nx = L.find(x => x > date); if (L.indexOf(date) < 0) out = 'أيام محددة من التقويم' + (nx ? '، الدوام الجاي ' + dayName(nx) : '') }
+    else if (w) { const L = w[1].split('،').map(x => WD.indexOf(x.trim())).filter(i => i >= 0), dn = WD.indexOf(dayName(date).split(' ')[0]); if (L.length && L.indexOf(dn) < 0) out = 'دوامها: ' + wdTxt(L) }
   });
   return out;
 }
@@ -1017,18 +1022,19 @@ function extForm() {
   let from = addDays(c.endDate, 1) > today() ? addDays(c.endDate, 1) : today();
   // per = كم يوم دوام بالأسبوع (7 = كل يوم). dur = المدة من الأزرار بالأيام (7/14/30)، أو '' = «غير هيك» من الخانة
   // كل يوم: السعر من الجدول (يومي/أسبوعي/شهري) زي قبل. أقل من 7: أيام الدوام × سعر اليوم من الجدول.
-  let per = 7, dur = 30, manP = false, manS = false, R = {}, wd = []; // wd = أيام الدوام (رقم اليوم 0=الأحد)
+  let per = 7, dur = 30, manP = false, manS = false, manDue = false, R = {}, wd = [], cal = false, picks = [], cm = from.slice(0, 7); // wd = أيام الدوام (رقم اليوم 0=الأحد)
   const perL = k => k === 1 ? 'يوم واحد' : k === 2 ? 'يومين' : k + ' أيام';
   const dyL = k => k === 1 ? 'يوم' : k === 2 ? 'يومين' : k <= 10 ? k + ' أيام' : k + ' يوم';
   const wkL = k => k === 1 ? 'أسبوع' : k === 2 ? 'أسبوعين' : k + ' أسابيع';
   modal(`<h3>🔁 تمديد باقة ${esc(c.ptName || '')}</h3>
     <div class="mut">نفس المعلومات ونفس ${esc((staffById(c.staffId) || {}).name || 'المرافق')}.</div>
     <label>أيام الدوام</label>
-    <div class="chips" id="extW" style="flex-wrap:wrap"><button class="chip on" data-w="all">كل يوم</button>${[6, 0, 1, 2, 3, 4, 5].map(k => `<button class="chip" data-w="${k}">${WD_S[k]}</button>`).join('')}</div>
-    <label>المدة</label>
+    <div class="chips" id="extW" style="flex-wrap:wrap"><button class="chip on" data-w="all">كل يوم</button>${[6, 0, 1, 2, 3, 4, 5].map(k => `<button class="chip" data-w="${k}">${WD_S[k]}</button>`).join('')}<button class="chip" data-w="cal">📅 من التقويم</button></div>
+    <div id="extCal" style="display:none"></div>
+    <div id="extNorm"><label>المدة</label>
     <div class="chips" id="extQ"><button class="chip" data-d="7">أسبوع</button><button class="chip" data-d="14">أسبوعين</button><button class="chip on" data-d="30">شهر</button><button class="chip" data-d="">غير هيك</button></div>
     <div id="extDw" style="display:none"><label id="extDl">كم يوم؟</label><input id="extD" type="number" inputmode="numeric" min="1"></div>
-    <label>التمديد بيبلّش من</label><input id="extFrom" type="date" value="${esc(from)}" min="${esc(addDays(c.endDate, 1))}">
+    <label>التمديد بيبلّش من</label><input id="extFrom" type="date" value="${esc(from)}" min="${esc(addDays(c.endDate, 1))}"></div>
     <div class="card" id="extL" style="margin:12px 0 0;padding:12px;line-height:1.9"></div>
     <div class="g2"><div><label>المبلغ على الأهل (د.أ)</label><input id="extP" type="number" inputmode="decimal"></div><div><label>زيادة أجرة الطاقم</label><input id="extS" type="number" inputmode="decimal"></div></div>
     <div id="extMan"></div>
@@ -1039,6 +1045,7 @@ function extForm() {
     const daily = tb => n((((tb || {})[type] || {})[shift] || [])[0]);
     // span = أيام التقويم (التاريخ بيتمدّد فيها)، work = أيام الدوام الفعلية
     const plan = () => {
+      if (cal) { if (!picks.length) return { span: 0, work: 0 }; from = picks[0]; const k = picks.length; return { span: dDiff(picks[k - 1], picks[0]) + 1, work: k, lbl: dyL(k) + ' من التقويم' } }
       const v = Math.max(0, Math.round(n(q('#extD').value)));
       if (per === 7) { const span = dur || v; return { span, work: span, lbl: '' } }
       const wk = dur ? (dur === 30 ? 4 : dur / 7) : v;
@@ -1046,18 +1053,19 @@ function extForm() {
     };
     const calc = () => {
       const p = plan(); let r, w;
-      if (per === 7) { r = calcPrice(st.prices, type, shift, p.work); w = calcPrice(st.pay, type, shift, p.work) }
+      if (per === 7 && !cal) { r = calcPrice(st.prices, type, shift, p.work); w = calcPrice(st.pay, type, shift, p.work) }
       else { const dp = daily(st.prices), ds = daily(st.pay); r = { price: p.work * dp, label: p.lbl + ' (' + dyL(p.work) + ' دوام)', line: dyL(p.work) + ' × ' + fmt(dp) }; w = { price: p.work * ds, line: p.work + ' × ' + fmt(ds) } }
       R = { p, r, w };
       if (!manP) q('#extP').value = r.price || '';
       if (!manS) q('#extS').value = w.price || '';
-      if (!p.span) { q('#extL').innerHTML = '<span class="mut">اختار المدة</span>'; q('#extMan').innerHTML = ''; return }
+      if (!manDue) q('#extDue').value = from;
+      if (!p.span) { q('#extL').innerHTML = '<span class="mut">' + (cal ? 'اكبس على أيام الدوام بالتقويم' : 'اختار المدة') + '</span>'; q('#extMan').innerHTML = ''; return }
       const end = addDays(from, p.span - 1);
-      q('#extL').innerHTML = (per < 7 ? `<b>${esc(perL(per))} بالأسبوع × ${esc(wkL(p.wk))} = ${esc(dyL(p.work))} دوام</b><br>` : `<b>${esc(r.label || p.span + ' يوم')}</b><br>`)
-        + `📅 من ${esc(dayName(from))} لـ ${esc(dayName(end))}<br>`
+      q('#extL').innerHTML = (cal ? `<b>${esc(dyL(p.work))} دوام من التقويم</b><br>📅 ${picks.map(x => esc(dayName(x))).join('، ')}<br>` : per < 7 ? `<b>${esc(perL(per))} بالأسبوع × ${esc(wkL(p.wk))} = ${esc(dyL(p.work))} دوام</b><br>` : `<b>${esc(r.label || p.span + ' يوم')}</b><br>`)
+        + (cal ? '' : `📅 من ${esc(dayName(from))} لـ ${esc(dayName(end))}<br>`)
         + `💰 حسب الجدول: ${r.line ? esc(r.line) + ' = ' : ''}<b>${fmt(r.price || 0)} د.أ</b>` + (w.price ? `<br><span class="mut">👤 أجرة الطاقم: ${w.line ? esc(w.line) + ' = ' : ''}${fmt(w.price)} د.أ</span>` : '')
         + (r.hint ? `<br><span class="mut">${esc(r.hint)}</span>` : '')
-        + (per < 7 && !daily(st.prices) ? '<br>⚠️ ما في سعر يومي بجدول الأسعار لهالخدمة. اكتب المبلغ بإيدك.' : '');
+        + ((per < 7 || cal) && !daily(st.prices) ? '<br>⚠️ ما في سعر يومي بجدول الأسعار لهالخدمة. اكتب المبلغ بإيدك.' : '');
       const diff = manP && n(q('#extP').value) !== (r.price || 0);
       q('#extMan').innerHTML = diff ? `<div class="row" style="align-items:center;margin-top:8px"><span class="mut grow">كاتب مبلغ بإيدك (الجدول بيقول ${fmt(r.price || 0)})</span><button class="btn ghost sm" id="extRst">رجّع سعر الجدول</button></div>` : '';
       if (diff) q('#extRst').onclick = () => { manP = manS = false; calc() };
@@ -1065,6 +1073,11 @@ function extForm() {
     const showD = () => { q('#extDw').style.display = dur ? 'none' : ''; q('#extDl').textContent = per === 7 ? 'كم يوم؟' : 'كم أسبوع؟' };
     q('#extW').querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
       const old = per, k = b.dataset.w;
+      // «من التقويم»: بتختار التواريخ نفسها، وبتختفي المدة وتاريخ البداية (عشان ما في عجقة)
+      cal = k === 'cal';
+      q('#extCal').style.display = cal ? '' : 'none'; q('#extNorm').style.display = cal ? 'none' : '';
+      if (cal) { q('#extW').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); manP = manS = false; drawCal(); calc(); return }
+      from = q('#extFrom').value || from;
       // «كل يوم» أو كبسة على يوم (بتختاره أو بتشيله). ولا يوم أو السبعة = كل يوم
       if (k === 'all') wd = []; else { const i = +k; wd = wd.indexOf(i) >= 0 ? wd.filter(x => x !== i) : wd.concat(i); if (wd.length === 7) wd = [] }
       wd.sort((a, b2) => (a + 1) % 7 - (b2 + 1) % 7); per = wd.length || 7;
@@ -1079,15 +1092,29 @@ function extForm() {
       if (!dur) { q('#extD').value = ''; q('#extD').focus() }
       calc();
     });
+    const MN = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+    const minD = addDays(c.endDate, 1);
+    const drawCal = () => {
+      const [y, mo] = cm.split('-').map(Number), first = cm + '-01', len = new Date(Date.UTC(y, mo, 0)).getUTCDate(), off = (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 1) % 7;
+      let h = ['سبت', 'أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة'].map(x => `<div class="h">${x}</div>`).join('') + '<div></div>'.repeat(off);
+      for (let d = 1; d <= len; d++) { const iso = addDays(first, d - 1); h += `<button class="chip${picks.indexOf(iso) >= 0 ? ' on' : ''}" data-dt="${iso}"${iso < minD ? ' disabled' : ''}>${d}</button>` }
+      q('#extCal').innerHTML = `<div class="row" style="align-items:center;margin-top:10px"><button class="btn ghost sm" id="calP">›</button><b class="grow" style="text-align:center">${MN[mo - 1]} ${y}</b><button class="btn ghost sm" id="calN">‹</button></div>
+        <div class="cal">${h}</div><div class="mut" style="margin-top:6px">اكبس على الأيام اللي فيها دوام. الكبسة الثانية بتشيله.</div>`;
+      const mv = k => { const t = new Date(Date.UTC(y, mo - 1 + k, 1)); cm = t.toISOString().slice(0, 7); drawCal() };
+      q('#calP').onclick = () => mv(-1); q('#calN').onclick = () => mv(1);
+      q('#calP').disabled = cm <= minD.slice(0, 7);
+      q('#extCal').querySelectorAll('[data-dt]').forEach(b => b.onclick = () => { const v = b.dataset.dt; picks = picks.indexOf(v) >= 0 ? picks.filter(x => x !== v) : picks.concat(v).sort(); b.classList.toggle('on', picks.indexOf(v) >= 0); calc() });
+    };
+    q('#extDue').onchange = () => { manDue = true };
     q('#extD').oninput = calc;
     q('#extP').oninput = () => { manP = true; calc() };
     q('#extS').oninput = () => { manS = true };
-    q('#extFrom').onchange = () => { const v = q('#extFrom').value; if (v && v > c.endDate) { from = v; q('#extDue').value = v } else q('#extFrom').value = from; calc() };
+    q('#extFrom').onchange = () => { const v = q('#extFrom').value; if (v && v > c.endDate) { from = v } else q('#extFrom').value = from; calc() };
     calc();
     q('#extSave').onclick = async () => {
       const err = t => { q('#extErr').innerHTML = '<div class="alert red" style="cursor:default;margin-top:10px">' + esc(t) + '</div>' };
       calc(); const { p, r } = R, d = p.span, price = n(q('#extP').value), add = n(q('#extS').value), due = q('#extDue').value;
-      if (!(d >= 1)) return err(per === 7 ? 'اكتب عدد الأيام' : 'اكتب عدد الأسابيع');
+      if (!(d >= 1)) return err(cal ? 'اختار أيام الدوام من التقويم' : per === 7 ? 'اكتب عدد الأيام' : 'اكتب عدد الأسابيع');
       if (!(price > 0) && !confirm('ما كتبت مبلغ للتمديد. نكمّل بدون مبلغ؟')) return;
       if (price < 0 || add < 0) return err('المبلغ غلط');
       const end = addDays(from, d - 1), lbl = r.label || d + ' يوم';
@@ -1096,8 +1123,8 @@ function extForm() {
       data.basePrice = String(n(c.basePrice) + price);
       data.total = Math.max(0, n(data.basePrice) - n(c.discount));
       data.staffPay = String(n(c.staffPay) + add);
-      data.pkgLabel = (c.pkgLabel ? c.pkgLabel + ' + ' : '') + 'تمديد ' + lbl + (wd.length ? ' (' + wdTxt(wd) + ')' : '');
-      data.notes = (c.notes ? c.notes + '\n' : '') + '🔁 تمديد ' + lbl + ' من ' + from + ' لـ ' + end + (price ? ' بـ ' + fmt(price) + ' د.أ' : '') + (wd.length ? ' — أيام الدوام: ' + wdTxt(wd) : '') + ' (' + today() + ')';
+      data.pkgLabel = (c.pkgLabel ? c.pkgLabel + ' + ' : '') + 'تمديد ' + lbl + (cal ? ' (' + dayName(from) + ' لـ ' + dayName(end) + ')' : wd.length ? ' (' + wdTxt(wd) + ')' : '');
+      data.notes = (c.notes ? c.notes + '\n' : '') + '🔁 تمديد ' + lbl + ' من ' + from + ' لـ ' + end + (price ? ' بـ ' + fmt(price) + ' د.أ' : '') + (cal ? ' — التواريخ: ' + picks.join('، ') : wd.length ? ' — أيام الدوام: ' + wdTxt(wd) : '') + ' (' + today() + ')';
       const inst = (CUR.installments || []).filter(i => i.id).map(i => ({ dueDate: i.dueDate, amount: i.amount }));
       // إذا الحالة ما إلها جدول دفعات، المبلغ الأصلي كان «دفعة وحدة» ضمنية: بنثبّته قبل ما نضيف التمديد عشان ما يختفي من المستحق
       if (!inst.length && n(c.total) > 0) inst.push({ dueDate: c.startDate, amount: n(c.total) });
