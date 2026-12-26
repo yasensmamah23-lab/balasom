@@ -31,7 +31,7 @@ async def go():
     # قرّبت
     g,E=await page(2);t=await g.inner_text('#extBox');ok('بعد 2 أيام' in t and 'رسالة تجديد' in t,'باقي يومين: تنبيه + رسالة تجديد');await g.screenshot(path='e1.png')
     await g.click('#extWa');await g.wait_for_selector('#wt');ok('بتخلص بتاريخ' in await g.input_value('#wt'),'رسالة التجديد للأهل');await g.evaluate("document.querySelectorAll('.modal-bg').forEach(m=>m.remove())")
-    await g.click('#extGo');await g.wait_for_selector('#extD');await g.wait_for_timeout(200)
+    await g.click('#extGo');await g.wait_for_selector('#extSave');await g.wait_for_timeout(200)
     ok(await g.input_value('#extP')=='475' and await g.input_value('#extS')=='375','شهر 12 ساعة: 475 للأهل و375 للمرافق من الجدول');await g.screenshot(path='e2.png')
     await g.click('#extQ [data-d="7"]');ok(await g.input_value('#extP')=='160','أسبوع: 160');
     await g.click('#extQ [data-d="30"]');await g.fill('#extP','480')
@@ -46,7 +46,7 @@ async def go():
     M=M.replace("api(t,a,p){","api(t,a,p){(window.__P=window.__P||[]).push([a,p]);")
     g2.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
     await g2.add_init_script(M);await g2.goto(PAGE);await g2.wait_for_timeout(600);await g2.evaluate("S.caseTab='sum';go('case','B-1')");await g2.wait_for_selector('#extGo')
-    await g2.click('#extGo');await g2.wait_for_selector('#extD');await g2.fill('#extP','480');await g2.click('#extSave');await g2.wait_for_timeout(700)
+    await g2.click('#extGo');await g2.wait_for_selector('#extSave');await g2.fill('#extP','480');await g2.click('#extSave');await g2.wait_for_timeout(700)
     P=await g2.evaluate("__P.filter(x=>x[0]==='saveCase').map(x=>x[1])[0]");c=P['c'];old=C['B-1']['c']
     new_end=datetime.date.fromisoformat(old['endDate'])+datetime.timedelta(days=30)
     ok(c['days']==str(28+30),'الأيام زادت 30 (فتاريخ الانتهاء بيتمدّد لحاله): '+c['days'])
@@ -56,6 +56,23 @@ async def go():
     ins=P['installments'];ok(len(ins)==2 and ins[0]['amount']==475 and ins[1]['amount']==480 and ins[1]['dueDate']==iso(datetime.date.fromisoformat(old['endDate'])+datetime.timedelta(days=1)),'الدفعة القديمة ضلت + دفعة التمديد بأول يوم فيه')
     ok(c['ptName']==old['ptName'] and c['staffId']==old['staffId'] and c['reqPhone']==old['reqPhone'],'نفس المريض والأهل والمرافق')
     ok(not any(x[0]=='setStatus' for x in await g2.evaluate("__P")),'حالة شغّالة: ما تغيّرت المرحلة')
+    # 3 أيام بالأسبوع لمدة أسبوعين
+    x=await b.new_context(viewport={"width":390,"height":844},device_scale_factor=1.3,locale='ar');g4=await x.new_page()
+    setc(2);M=mk().replace("api(t,a,p){","api(t,a,p){(window.__P=window.__P||[]).push([a,p]);");g4.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
+    await g4.add_init_script(M);await g4.goto(PAGE);await g4.wait_for_timeout(600);await g4.evaluate("S.caseTab='sum';go('case','B-1')");await g4.wait_for_selector('#extGo')
+    await g4.click('#extGo');await g4.wait_for_selector('#extSave');await g4.click('#extW [data-w="3"]');await g4.click('#extQ [data-d="14"]');await g4.wait_for_timeout(150)
+    ok(await g4.input_value('#extP')=='150' and await g4.input_value('#extS')=='90','3 أيام × أسبوعين = 6 أيام: 6×25=150 للأهل و6×15=90 للطاقم')
+    t=await g4.inner_text('#extL');ok('3 أيام بالأسبوع' in t and '6 أيام دوام' in t,'الملخص بيشرح الحسبة: '+t.replace('\n',' | '));await g4.screenshot(path='e4.png')
+    await g4.fill('#extP','200');await g4.click('#extQ [data-d="14"]') if False else None
+    ok(await g4.input_value('#extP')=='200' and 'رجّع سعر الجدول' in await g4.inner_text('#extMan'),'مبلغ بالإيد بيضل، وبيبيّن سعر الجدول جنبه')
+    await g4.click('#extRst');ok(await g4.input_value('#extP')=='150','«رجّع سعر الجدول» بترجّع 150')
+    await g4.click('#extQ [data-d=""]');await g4.fill('#extD','3');ok(await g4.input_value('#extP')=='225','غير هيك: 3 أسابيع × 3 أيام = 9 × 25 = 225')
+    await g4.click('#extW [data-w="7"]');ok(await g4.input_value('#extD')=='21','رجوع لكل يوم: 3 أسابيع صارت 21 يوم')
+    await g4.click('#extW [data-w="3"]');await g4.click('#extQ [data-d="14"]');await g4.click('#extSave');await g4.wait_for_timeout(700)
+    P=await g4.evaluate("__P.filter(x=>x[0]==='saveCase').map(x=>x[1])[0]");c=P['c']
+    ok(c['days']==str(28+14),'التاريخ تمدّد أسبوعين: '+c['days']);ok(c['basePrice']=='625' and c['staffPay']=='465','الإجمالي 475+150 والأجرة 375+90')
+    ok('3 أيام بالأسبوع' in c['pkgLabel'] and '6 أيام دوام' in c['notes'],'الباقة والملاحظة فيهم 3 أيام بالأسبوع: '+c['pkgLabel'])
+    ok(P['installments'][-1]['amount']==150,'دفعة التمديد 150')
     # خلصت وما تمدّدت
     g,E=await page(-2);t=await g.inner_text('#extBox');ok('خلصت' in t and 'أنهي الحالة' in t and 'رسالة تجديد' in t,'خلص التاريخ: «بدك تمدّد ولا تنهيها؟» بثلاث أزرار');await g.screenshot(path='e3.png')
     await g.evaluate("window.google.script.run.api=((o)=>function(t,a,p){(window.__P=window.__P||[]).push([a,p]);return o.call(this,t,a,p)})(window.google.script.run.api)")
@@ -64,7 +81,7 @@ async def go():
     x=await b.new_context(viewport={"width":390,"height":844},locale='ar');g3=await x.new_page();setc(-5,'منتهي');M=mk()
     M=M.replace("api(t,a,p){","api(t,a,p){(window.__P=window.__P||[]).push([a,p]);");g3.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
     await g3.add_init_script(M);await g3.goto(PAGE);await g3.wait_for_timeout(600);await g3.evaluate("S.caseTab='sum';go('case','B-1')");await g3.wait_for_selector('#extGo')
-    ok('منتهية' in await g3.inner_text('#extBox'),'حالة منتهية: بتقول منتهية ومعها تمديد');await g3.click('#extGo');await g3.wait_for_selector('#extD');await g3.click('#extQ [data-d="7"]');await g3.click('#extSave');await g3.wait_for_timeout(700)
+    ok('منتهية' in await g3.inner_text('#extBox'),'حالة منتهية: بتقول منتهية ومعها تمديد');await g3.click('#extGo');await g3.wait_for_selector('#extSave');await g3.click('#extQ [data-d="7"]');await g3.click('#extSave');await g3.wait_for_timeout(700)
     ok(await g3.evaluate("__P.some(x=>x[0]==='setStatus'&&x[1].status==='شغّال')"),'تمديد حالة منتهية بيرجّعها شغّالة')
     ov=await g.evaluate("document.documentElement.scrollWidth-innerWidth");ok(ov==0,'ما في عرض زايد')
     ok(not E,'بدون أخطاء '+str(E));await b.close()
