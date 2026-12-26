@@ -761,7 +761,9 @@ async function quickDaily(id, btn) {
     CUR = await act(() => call('getCase', { id }));
     const r = CUR.reports.find(x => x._date === today()) || CUR.reports.find(x => x._date === addDays(today(), -1) && !wasSent(CUR.c, x)), s = staffById(CUR.c.staffId);
     if (r) sendDaily(r, () => { btn.textContent = 'انفتح ✓' });
-    else waMsg('تقرير اليوم لسا ما وصل. ذكّر ' + (s.name || 'الطاقم'), s.phone, MSG.remind());
+    else { const w = workDaysOn(CUR.c, today()), dn = dayName(today()).split(' ')[0];
+      if (w.length && w.indexOf(WD.indexOf(dn)) < 0) toast('اليوم ' + dn + ' مش يوم دوام لـ' + (CUR.c.ptName || 'هالحالة') + '. دوامها: ' + wdTxt(w));
+      else waMsg('تقرير اليوم لسا ما وصل. ذكّر ' + (s.name || 'الطاقم'), s.phone, MSG.remind()) }
   } catch (e) { }
   btn.disabled = false; btn.textContent = old;
 }
@@ -998,20 +1000,31 @@ function extBox() {
   if ($('#extWa')) $('#extWa').onclick = () => waMsg('عرض تجديد', c.reqPhone, MSG.renew());
   if ($('#extEnd')) $('#extEnd').onclick = async () => { if (!confirm('أكيد بدك تنهي حالة ' + (c.ptName || '') + '؟\nالمرافق بيطلع من صفحتها، وبتقدر تمدّدها بعدين إذا رجعوا.')) return; await act(() => call('setStatus', { id: c.id, status: 'منتهي' }), 'انتهت الحالة ✅'); reload() };
 }
+const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], WD_S = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+const wdTxt = a => a.map(i => WD[i]).join('، ');
+// أيام الدوام بتاريخ معيّن من سطر التمديد بالملاحظات («🔁 تمديد … من A لـ B … أيام الدوام: …»). [] = كل يوم
+function workDaysOn(c, date) {
+  let out = [];
+  String((c && c.notes) || '').split('\n').forEach(l => {
+    const m = l.match(/🔁 تمديد.*?من (\d{4}-\d\d-\d\d) لـ (\d{4}-\d\d-\d\d)/); if (!m || date < m[1] || date > m[2]) return;
+    const w = l.match(/أيام الدوام: ([^(]+)/); out = w ? w[1].split('،').map(x => WD.indexOf(x.trim())).filter(i => i >= 0) : [];
+  });
+  return out;
+}
 function extForm() {
   const { c } = CUR, st = S.boot.settings, type = c.serviceType, shift = String(c.shift || '24');
   // التمديد بيبلّش اليوم اللي بعد الانتهاء، أو اليوم إذا الحالة خالصة من زمان (ما بنحاسب على أيام راحت)، وبيتعدّل
   let from = addDays(c.endDate, 1) > today() ? addDays(c.endDate, 1) : today();
   // per = كم يوم دوام بالأسبوع (7 = كل يوم). dur = المدة من الأزرار بالأيام (7/14/30)، أو '' = «غير هيك» من الخانة
   // كل يوم: السعر من الجدول (يومي/أسبوعي/شهري) زي قبل. أقل من 7: أيام الدوام × سعر اليوم من الجدول.
-  let per = 7, dur = 30, manP = false, manS = false, R = {};
+  let per = 7, dur = 30, manP = false, manS = false, R = {}, wd = []; // wd = أيام الدوام (رقم اليوم 0=الأحد)
   const perL = k => k === 1 ? 'يوم واحد' : k === 2 ? 'يومين' : k + ' أيام';
   const dyL = k => k === 1 ? 'يوم' : k === 2 ? 'يومين' : k <= 10 ? k + ' أيام' : k + ' يوم';
   const wkL = k => k === 1 ? 'أسبوع' : k === 2 ? 'أسبوعين' : k + ' أسابيع';
   modal(`<h3>🔁 تمديد باقة ${esc(c.ptName || '')}</h3>
     <div class="mut">نفس المعلومات ونفس ${esc((staffById(c.staffId) || {}).name || 'المرافق')}.</div>
-    <label>كم يوم دوام بالأسبوع؟</label>
-    <div class="chips" id="extW">${[7, 6, 5, 4, 3, 2, 1].map(k => `<button class="chip${k === 7 ? ' on' : ''}" data-w="${k}">${k === 7 ? 'كل يوم' : perL(k)}</button>`).join('')}</div>
+    <label>أيام الدوام</label>
+    <div class="chips" id="extW" style="flex-wrap:wrap"><button class="chip on" data-w="all">كل يوم</button>${[6, 0, 1, 2, 3, 4, 5].map(k => `<button class="chip" data-w="${k}">${WD_S[k]}</button>`).join('')}</div>
     <label>المدة</label>
     <div class="chips" id="extQ"><button class="chip" data-d="7">أسبوع</button><button class="chip" data-d="14">أسبوعين</button><button class="chip on" data-d="30">شهر</button><button class="chip" data-d="">غير هيك</button></div>
     <div id="extDw" style="display:none"><label id="extDl">كم يوم؟</label><input id="extD" type="number" inputmode="numeric" min="1"></div>
@@ -1051,7 +1064,11 @@ function extForm() {
     };
     const showD = () => { q('#extDw').style.display = dur ? 'none' : ''; q('#extDl').textContent = per === 7 ? 'كم يوم؟' : 'كم أسبوع؟' };
     q('#extW').querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
-      const old = per; per = +b.dataset.w; q('#extW').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+      const old = per, k = b.dataset.w;
+      // «كل يوم» أو كبسة على يوم (بتختاره أو بتشيله). ولا يوم أو السبعة = كل يوم
+      if (k === 'all') wd = []; else { const i = +k; wd = wd.indexOf(i) >= 0 ? wd.filter(x => x !== i) : wd.concat(i); if (wd.length === 7) wd = [] }
+      wd.sort((a, b2) => (a + 1) % 7 - (b2 + 1) % 7); per = wd.length || 7;
+      q('#extW').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x.dataset.w === 'all' ? !wd.length : wd.indexOf(+x.dataset.w) >= 0));
       // «غير هيك»: بنحوّل الرقم بين أيام وأسابيع عشان ما يتغيّر طول التمديد
       if (!dur && q('#extD').value) { const v = n(q('#extD').value); if (old === 7 && per < 7) q('#extD').value = Math.max(1, Math.round(v / 7)); else if (old < 7 && per === 7) q('#extD').value = v * 7 }
       manP = manS = false; showD(); calc();
@@ -1079,8 +1096,8 @@ function extForm() {
       data.basePrice = String(n(c.basePrice) + price);
       data.total = Math.max(0, n(data.basePrice) - n(c.discount));
       data.staffPay = String(n(c.staffPay) + add);
-      data.pkgLabel = (c.pkgLabel ? c.pkgLabel + ' + ' : '') + 'تمديد ' + lbl;
-      data.notes = (c.notes ? c.notes + '\n' : '') + '🔁 تمديد ' + lbl + ' من ' + from + ' لـ ' + end + (price ? ' بـ ' + fmt(price) + ' د.أ' : '') + ' (' + today() + ')';
+      data.pkgLabel = (c.pkgLabel ? c.pkgLabel + ' + ' : '') + 'تمديد ' + lbl + (wd.length ? ' (' + wdTxt(wd) + ')' : '');
+      data.notes = (c.notes ? c.notes + '\n' : '') + '🔁 تمديد ' + lbl + ' من ' + from + ' لـ ' + end + (price ? ' بـ ' + fmt(price) + ' د.أ' : '') + (wd.length ? ' — أيام الدوام: ' + wdTxt(wd) : '') + ' (' + today() + ')';
       const inst = (CUR.installments || []).filter(i => i.id).map(i => ({ dueDate: i.dueDate, amount: i.amount }));
       // إذا الحالة ما إلها جدول دفعات، المبلغ الأصلي كان «دفعة وحدة» ضمنية: بنثبّته قبل ما نضيف التمديد عشان ما يختفي من المستحق
       if (!inst.length && n(c.total) > 0) inst.push({ dueDate: c.startDate, amount: n(c.total) });
