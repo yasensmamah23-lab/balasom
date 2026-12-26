@@ -796,6 +796,7 @@ const MSG = {
     const shift = c.serviceType === 'visit' ? 'زيارة ' + (c.visitProc || '') + ' بتاريخ ' + c.startDate : (c.shift === '24' ? 'مقيم 24 ساعة' : c.shift + (+c.shift > 10 ? ' ساعة' : ' ساعات')) + ' من ' + c.startDate + (c.endDate ? ' لـ ' + c.endDate : '');
     return `مرحبا ${s.name || ''} 🤍\nتفاصيل حالتك (رقم ${c.id}):\n- المريض: ${[c.ptName, c.ptArea].filter(Boolean).join('، ')}\n- الدوام: ${shift}\n\nكل التفاصيل (الحالة الصحية، الأدوية، العنوان والموقع، ملاحظات الإدارة) والتقرير اليومي من صفحتك:\n${TQ_URL}\n\nلأي سؤال احكي مع المكتب: 0789188998\nيعطيك العافية.`
   },
+  ahlInv: (nid, link) => { const { c } = CUR; return `مرحبا ${c.reqName || ''} 🤍\nصار فيكم تتابعوا ${c.ptName || 'مريضكم'} من موبايلكم: التقارير اليومية، والدفعات، ومعلومات المريض.\n\nافتحوا هالرابط واختاروا كلمة سر من عندكم (الرابط بيشتغل مرة وحدة وبيخلص بعد يومين):\n${link}\n\nبعدها بتدخلوا من نفس الصفحة بالرقم الوطني للمريض وكلمة السر اللي اخترتوها. ولأي سؤال احنا موجودين 24 ساعة: 0789188998\nبلسم الشفاء للتمريض المنزلي` },
   ahl: (nid, pw) => { const { c } = CUR; return `مرحبا ${c.reqName || ''} 🤍\nصار فيكم تتابعوا ${c.ptName || 'مريضكم'} من موبايلكم: التقارير اليومية، والدفعات، ومعلومات المريض.\n\nادخلوا من هون:\n${AHL_URL}\n- الرقم الوطني: ${nid}\n- كلمة السر: ${pw}\n\nاحفظوا هالرسالة عشان ترجعولها. ولأي سؤال احنا موجودين 24 ساعة: 0789188998\nبلسم الشفاء للتمريض المنزلي` },
   weekly: () => {
     const { c } = CUR; const to = today(), from = addDays(to, -6);
@@ -883,10 +884,10 @@ async function famBox() {
   const box = $('#famBox'); if (!box || CUR.c.id !== id) return;
   const on = !!(f && f.hasPw && f.active !== 'لا'), closed = /استفسار|ملغي/.test(c.status || '');
   // وقف لحاله بعد نهاية الحالة بـ 14 يوم (قرار 26/12)
-  const auto = on && f.open === false, till = on && f.open !== false && f.until ? f.until : '';
-  box.innerHTML = `<div class="row"><b class="grow">🔑 صفحة الأهل</b>${auto ? '<span class="pill gold">وقفت لحالها</span>' : on ? '<span class="pill green">مفعّلة</span>' : f ? '<span class="pill gold">موقّفة</span>' : ''}</div>
-    <div class="mut" style="margin:6px 0 10px">${on ? 'الأهل بيدخلوا بالرقم الوطني <b dir="ltr">' + esc(f.nid) + '</b> وكلمة السر اللي انبعتتلهم. إذا نسيوها، اعمل كلمة سر جديدة وابعتها.' : 'الأهل بيشوفوا التقارير اليومية والدفعات ومعلومات المريض من موبايلهم.'}${closed ? '<br>⚠️ الحالة «' + esc(c.status) + '»: الأهل ما بيقدروا يدخلوا لحد ما تصير مؤكدة أو شغّالة.' : ''}${auto ? '<br>⏹ الحالة منتهية من أكثر من 14 يوم، فدخول الأهل وقف لحاله. إذا مدّدت الحالة، بيرجع بنفس كلمة السر.' : ''}${till ? '<br>⏳ الحالة منتهية: الأهل بيقدروا يدخلوا لحد ' + esc(dayName(till)) + '، وبعدها الدخول بيوقف لحاله.' : ''}</div>
-    ${on ? '<div class="btns"><button class="btn wa sm" id="famNew">كلمة سر جديدة وابعتها</button><button class="btn red sm" id="famOff">وقّف الدخول</button></div>' : '<button class="btn gold full" id="famNew">فعّل صفحة الأهل وابعتلهم الدخول</button>'}`;
+  const wait = !!(f && !f.hasPw && f.active !== 'لا'), auto = on && f.open === false, till = on && f.open !== false && f.until ? f.until : '';
+  box.innerHTML = `<div class="row"><b class="grow">🔑 صفحة الأهل</b>${auto ? '<span class="pill gold">وقفت لحالها</span>' : on ? '<span class="pill green">مفعّلة</span>' : wait ? '<span class="pill gold">بانتظار التسجيل</span>' : f ? '<span class="pill gold">موقّفة</span>' : ''}</div>
+    <div class="mut" style="margin:6px 0 10px">${on ? 'الأهل بيدخلوا بالرقم الوطني <b dir="ltr">' + esc(f.nid) + '</b> وكلمة السر اللي اختاروها. إذا نسيوها، ابعتلهم رابط جديد.' : wait ? 'انبعتلهم رابط التسجيل، ولسا ما اختاروا كلمة السر. الرابط بيخلص بعد 48 ساعة، وبتقدر تبعته مرة ثانية.' : 'الأهل بيشوفوا التقارير اليومية والدفعات ومعلومات المريض من موبايلهم.'}${closed ? '<br>⚠️ الحالة «' + esc(c.status) + '»: الأهل ما بيقدروا يدخلوا لحد ما تصير مؤكدة أو شغّالة.' : ''}${auto ? '<br>⏹ الحالة منتهية من أكثر من 14 يوم، فدخول الأهل وقف لحاله. إذا مدّدت الحالة، بيرجع بنفس كلمة السر.' : ''}${till ? '<br>⏳ الحالة منتهية: الأهل بيقدروا يدخلوا لحد ' + esc(dayName(till)) + '، وبعدها الدخول بيوقف لحاله.' : ''}</div>
+    ${on || wait ? '<div class="btns"><button class="btn wa sm" id="famNew">' + (on ? 'رابط كلمة سر جديدة' : 'ابعت الرابط مرة ثانية') + '</button><button class="btn red sm" id="famOff">وقّف الدخول</button></div>' : '<button class="btn gold full" id="famNew">فعّل صفحة الأهل وابعتلهم رابط التسجيل</button>'}`;
   // قانون حماية البيانات (قرار ياسين 26/12): صفحة الأهل ما بتتفعّل إلا بعد ما الأهل يوقّعوا العقد اللي فيه بند الموافقة
   if (!on && c.contractStatus !== 'موقّع') {
     box.querySelector('#famNew').outerHTML = '<div class="alert gold" style="cursor:default;display:block">🖊 قبل ما تفعّل صفحة الأهل: لازم الأهل يوقّعوا العقد (فيه بند الموافقة على حفظ المعلومات الصحية ومشاركتها).<div class="btns" style="margin-top:10px"><button class="btn gold" id="famSign">✓ الأهل وقّعوا العقد</button></div></div>';
@@ -899,26 +900,25 @@ async function famBox() {
     return;
   }
   box.querySelector('#famNew').onclick = () => famSetup(f);
-  if (on) box.querySelector('#famOff').onclick = async () => { if (!confirm('أكيد بدك توقّف دخول الأهل؟ بيطلعوا من الصفحة فوراً.')) return; await act(() => famCall('off', { caseId: id }), 'انوقّف الدخول'); if (CUR.c.id === id) famBox() };
+  if (on || wait) box.querySelector('#famOff').onclick = async () => { if (!confirm('أكيد بدك توقّف دخول الأهل؟ بيطلعوا من الصفحة فوراً.')) return; await act(() => famCall('off', { caseId: id }), 'انوقّف الدخول'); if (CUR.c.id === id) famBox() };
 }
+// رابط التسجيل (26/12): الأهل بيختاروا كلمة السر بنفسهم، والنظام ما بيعرفها
 function famSetup(f) {
-  const { c } = CUR, id = c.id; let pw = famPw();
+  const { c } = CUR, id = c.id;
   if (!(f && f.hasPw && f.active !== 'لا') && c.contractStatus !== 'موقّع') return toast('لازم العقد يكون موقّع أول');
   modal(`<h3>🔑 دخول الأهل — ${esc(c.ptName || '')}</h3>
     <label>الرقم الوطني للمريض (10 أرقام)</label><input id="fnid" inputmode="numeric" maxlength="14" dir="ltr" value="${esc((f && f.nid) || '')}">
-    <label>كلمة السر للأهل (انعملت لحالها)</label><div class="row" style="gap:8px;align-items:center"><b id="fpw" dir="ltr" class="grow" style="font-size:26px;letter-spacing:5px;color:var(--navy)">${pw}</b><button class="btn ghost sm" id="fre">غيّرها ↻</button></div>
-    <div class="mut" style="margin-top:6px">النظام ما بيحفظ كلمة السر، فبنبعتها للأهل هلق بالواتساب.</div>
+    <div class="mut" style="margin-top:6px">بنبعت للأهل على الواتساب رابط، بيفتحوه وبيختاروا كلمة السر بنفسهم. الرابط بيشتغل مرة وحدة وبيخلص بعد 48 ساعة.${f && f.hasPw ? ' كلمة السر القديمة بتضل شغّالة لحد ما يختاروا وحدة جديدة.' : ''}</div>
     <div id="ferr"></div>
-    <button class="btn wa full" style="margin-top:14px" id="fgo">حفظ وابعت للأهل بالواتساب</button>`, (m, close) => {
+    <button class="btn wa full" style="margin-top:14px" id="fgo">ابعت رابط التسجيل للأهل بالواتساب</button>`, (m, close) => {
     const err = t => { m.querySelector('#ferr').innerHTML = '<div class="alert red" style="cursor:default;margin-top:10px">' + esc(t) + '</div>' };
-    m.querySelector('#fre').onclick = () => { pw = famPw(); m.querySelector('#fpw').textContent = pw };
     m.querySelector('#fgo').onclick = async () => {
       const nid = famNid(m.querySelector('#fnid').value);
       if (nid.length !== 10) return err('الرقم الوطني لازم يكون 10 أرقام');
       const b = m.querySelector('#fgo'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
-      try { await famCall('set', { caseId: id, nid, pw }) } catch (e) { b.disabled = false; b.textContent = 'حفظ وابعت للأهل بالواتساب'; return err(errTxt(e)) }
-      close(); toast('انحفظ ✅'); if (CUR.c.id === id && $('#famBox')) famBox();
-      waMsg('ابعت الدخول للأهل', c.reqPhone, MSG.ahl(nid, pw));
+      let r; try { r = await famCall('invite', { caseId: id, nid }) } catch (e) { b.disabled = false; b.textContent = 'ابعت رابط التسجيل للأهل بالواتساب'; return err(errTxt(e)) }
+      close(); toast('انعمل الرابط ✅'); if (CUR.c.id === id && $('#famBox')) famBox();
+      waMsg('ابعت رابط التسجيل للأهل', c.reqPhone, MSG.ahlInv(nid, AHL_URL + '?inv=' + r.code));
     };
     if (!m.querySelector('#fnid').value) m.querySelector('#fnid').focus();
   });
@@ -943,31 +943,29 @@ function tqCall(action, p) {
 }
 const tqSoon = e => /staffAdmin|not (a )?function|غير معروف|unknown/i.test(String((e && e.message) || e || ''));
 const tqMsg = (s, phone, pin) => `مرحبا ${s.name || ''} 🤍\nصار عندك صفحة خاصة فيك في بلسم الشفاء، من موبايلك:\n- تفاصيل حالتك وعنوانها ودوامك\n- ملاحظات الإدارة إلك\n- وبتبعت التقرير اليومي من هناك\n\nادخل من هون:\n${TQ_URL}\n- رقمك: ${phone}\n- الرمز: ${pin}\n\nاحفظ هالرسالة، وبتقدر تغيّر الرمز من جوّا الصفحة. لأي سؤال: 0789188998\nبلسم الشفاء للتمريض المنزلي`;
+const tqInvMsg = (s, phone, link) => `مرحبا ${s.name || ''} 🤍\nصار عندك صفحة خاصة فيك في بلسم الشفاء، من موبايلك:\n- تفاصيل حالتك وعنوانها ودوامك\n- ملاحظات الإدارة إلك\n- وبتبعت التقرير اليومي من هناك\n\nافتح هالرابط واختار رمز من 6 أرقام (الرابط بيشتغل مرة وحدة وبيخلص بعد يومين):\n${link}\n\nبعدها بتدخل من نفس الصفحة برقمك ${phone} والرمز اللي اخترته. لأي سؤال: 0789188998\nبلسم الشفاء للتمريض المنزلي`;
 async function tqBox(s) {
   const box = $('#tqBox'); if (!box) return;
   let f; try { f = await tqCall('get', { staffId: s.id }) } catch (e) { if ($('#tqBox')) $('#tqBox').innerHTML = '<div class="mut">🔑 صفحة الطاقم: ' + (tqSoon(e) ? 'جاهزة، بس ناقصها خطوة على الـApps Script (من اللابتوب).' : esc(errTxt(e))) + '</div>'; return }
   if (!$('#tqBox')) return;
-  const on = !!(f && f.hasPin && f.active !== 'لا'), off = s.active === 'لا';
-  $('#tqBox').innerHTML = `<div class="row"><b class="grow">🔑 صفحة الطاقم</b>${on ? '<span class="pill green">مفعّلة</span>' : f ? '<span class="pill gold">موقّفة</span>' : ''}</div>
-    <div class="mut" style="margin:6px 0 10px">${on ? 'بيدخل برقم <b dir="ltr">' + esc(f.phone) + '</b> والرمز اللي انبعتله. بيشوف حالته وبيبعت التقرير اليومي. ما بيشوف أسعار ولا دفعات ولا رقم الأهل.' : 'من موبايله بيشوف تفاصيل حالته ودوامه وملاحظاتك، وبيبعت التقرير اليومي.'}${off ? '<br>⚠️ مكتوب «مش شغّال معنا»: ما بيقدر يدخل.' : ''}</div>
-    ${on ? '<div class="btns"><button class="btn wa sm" id="tqNew">رمز جديد وابعته</button><button class="btn red sm" id="tqOff">وقّف الدخول</button></div>' : '<button class="btn gold full" id="tqNew">فعّل صفحته وابعتله الدخول</button>'}`;
+  const on = !!(f && f.hasPin && f.active !== 'لا'), wait = !!(f && !f.hasPin && f.active !== 'لا'), off = s.active === 'لا';
+  $('#tqBox').innerHTML = `<div class="row"><b class="grow">🔑 صفحة الطاقم</b>${on ? '<span class="pill green">مفعّلة</span>' : wait ? '<span class="pill gold">بانتظار التسجيل</span>' : f ? '<span class="pill gold">موقّفة</span>' : ''}</div>
+    <div class="mut" style="margin:6px 0 10px">${wait ? 'انبعتله رابط التسجيل ولسا ما اختار رمزه. الرابط بيخلص بعد 48 ساعة.' : on ? 'بيدخل برقم <b dir="ltr">' + esc(f.phone) + '</b> والرمز اللي اختاره. بيشوف حالته وبيبعت التقرير اليومي. ما بيشوف أسعار ولا دفعات ولا رقم الأهل.' : 'من موبايله بيشوف تفاصيل حالته ودوامه وملاحظاتك، وبيبعت التقرير اليومي.'}${off ? '<br>⚠️ مكتوب «مش شغّال معنا»: ما بيقدر يدخل.' : ''}</div>
+    ${on || wait ? '<div class="btns"><button class="btn wa sm" id="tqNew">' + (on ? 'رابط رمز جديد' : 'ابعت الرابط مرة ثانية') + '</button><button class="btn red sm" id="tqOff">وقّف الدخول</button></div>' : '<button class="btn gold full" id="tqNew">فعّل صفحته وابعتله رابط التسجيل</button>'}`;
   $('#tqNew').onclick = () => tqSetup(s, f);
-  if (on) $('#tqOff').onclick = async () => { if (!confirm('أكيد بدك توقّف دخوله؟ بيطلع من الصفحة فوراً.')) return; await act(() => tqCall('off', { staffId: s.id }), 'انوقّف الدخول'); tqBox(s) };
+  if (on || wait) $('#tqOff').onclick = async () => { if (!confirm('أكيد بدك توقّف دخوله؟ بيطلع من الصفحة فوراً.')) return; await act(() => tqCall('off', { staffId: s.id }), 'انوقّف الدخول'); tqBox(s) };
 }
 function tqSetup(s, f) {
-  let pin = famPw();
   modal(`<h3>🔑 دخول ${esc(s.name || '')}</h3>
     <label>رقم موبايله</label><input id="tph" type="tel" inputmode="numeric" dir="ltr" value="${esc((f && f.phone) || s.phone || '')}">
-    <label>الرمز (انعمل لحاله)</label><div class="row" style="gap:8px;align-items:center"><b id="tpin" dir="ltr" class="grow" style="font-size:26px;letter-spacing:5px;color:var(--navy)">${pin}</b><button class="btn ghost sm" id="tre">غيّره ↻</button></div>
-    <div class="mut" style="margin-top:6px">النظام ما بيحفظ الرمز، فبنبعته هلق بالواتساب.</div><div id="terr"></div>
-    <button class="btn wa full" style="margin-top:14px" id="tgo">حفظ وابعتله بالواتساب</button>`, (m, close) => {
+    <div class="mut" style="margin-top:6px">بنبعتله على الواتساب رابط، بيفتحه وبيختار رمزه بنفسه (6 أرقام). الرابط بيشتغل مرة وحدة وبيخلص بعد 48 ساعة.</div><div id="terr"></div>
+    <button class="btn wa full" style="margin-top:14px" id="tgo">ابعتله رابط التسجيل بالواتساب</button>`, (m, close) => {
     const err = t => { m.querySelector('#terr').innerHTML = '<div class="alert red" style="cursor:default;margin-top:10px">' + esc(t) + '</div>' };
-    m.querySelector('#tre').onclick = () => { pin = famPw(); m.querySelector('#tpin').textContent = pin };
     m.querySelector('#tgo').onclick = async () => {
       const b = m.querySelector('#tgo'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
-      let r; try { r = await tqCall('set', { staffId: s.id, phone: m.querySelector('#tph').value, pin }) } catch (e) { b.disabled = false; b.textContent = 'حفظ وابعتله بالواتساب'; return err(errTxt(e)) }
-      close(); toast('انحفظ ✅'); tqBox(s);
-      waMsg('ابعت الدخول لـ' + (s.name || ''), r.phone, tqMsg(s, r.phone, pin));
+      let r; try { r = await tqCall('invite', { staffId: s.id, phone: m.querySelector('#tph').value }) } catch (e) { b.disabled = false; b.textContent = 'ابعتله رابط التسجيل بالواتساب'; return err(errTxt(e)) }
+      close(); toast('انعمل الرابط ✅'); tqBox(s);
+      waMsg('ابعت رابط التسجيل لـ' + (s.name || ''), r.phone, tqInvMsg(s, r.phone, TQ_URL + '?inv=' + r.code));
     };
   });
 }

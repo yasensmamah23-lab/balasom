@@ -81,15 +81,42 @@ function server(fn, ...args) {
     .then(r => r.json()).catch(() => ({ ok: false, error: navigator.onLine === false ? 'ما في نت، جرّب بعد شوي' : 'النظام مش عم يرد، جرّب بعد شوي' }));
 }
 
+// رابط التسجيل (26/12): المرافق أو الممرض بيختار رمزه بنفسه
+async function showSetup(code, msg) {
+  D = null; CUR = null; $('#menu').style.display = 'none'; $('#call').style.display = 'none';
+  $('#app').innerHTML = '<div class="center"><span class="spin"></span></div>';
+  const r = await server('staffInvite', code);
+  if (!r || !r.ok) return showLogin((r && r.error) || 'الرابط خلص أو مش صحيح. اطلب رابط جديد من المركز.');
+  $('#app').innerHTML = `<img class="logo" src="/assets/logo-full.png" alt="بلسم الشفاء">
+  <div class="card"><h3>أهلاً ${esc(r.data.name || '')} 🤍</h3><div class="mut">اختار رمز من 6 أرقام، وبعدها بتدخل برقم موبايلك (<span dir="ltr">${esc(r.data.phone)}</span>) والرمز هاد.</div>
+    <label for="p1">الرمز (6 أرقام)</label><div class="pwr"><input id="p1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" dir="ltr"><button type="button" id="eye" aria-label="فرجيني الرمز">👁</button></div>
+    <label for="p2">اكتبه مرة ثانية</label><input id="p2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" dir="ltr">
+    <button class="btn" id="go">احفظ وادخل</button>
+    ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
+    <div class="mut" style="margin-top:12px">ما تختار رمز سهل زي 123456 أو 111111. والرابط هاد بيشتغل مرة وحدة بس.</div></div>
+  <div class="mut" style="text-align:center">🔒 معلومات المرضى سرّية: ممنوع تصويرها أو مشاركتها مع أي حدا. <a href="/privacy.html">سياسة الخصوصية</a></div>`;
+  $('#eye').onclick = () => { ['#p1', '#p2'].forEach(k => { const p = $(k); p.type = p.type === 'password' ? 'text' : 'password' }) };
+  const go = async () => {
+    const a = digits($('#p1').value).replace(/\D/g, ''), b = digits($('#p2').value).replace(/\D/g, '');
+    if (a.length !== 6) return showSetup(code, 'الرمز لازم يكون 6 أرقام');
+    if (a !== b) return showSetup(code, 'الرمزين مش زي بعض، اكتبه مرة ثانية');
+    $('#go').disabled = true; $('#go').innerHTML = '<span class="spin"></span>';
+    const x = await server('staffSetPin', code, a);
+    if (x && x.ok) { tok.set(x.token); try { history.replaceState(null, '', location.pathname) } catch (e) { } load() }
+    else showSetup(code, (x && x.error) || 'صار خلل، جرّب كمان مرة');
+  };
+  $('#go').onclick = go; $('#p2').onkeydown = e => { if (e.key === 'Enter') go() };
+}
+
 function showLogin(msg) {
   D = null; CUR = null; $('#menu').style.display = 'none'; $('#call').style.display = 'none';
   $('#app').innerHTML = `<img class="logo" src="/assets/logo-full.png" alt="بلسم الشفاء">
   <div class="card"><h3>أهلاً فيك 🤍</h3><div class="mut">من هون بتشوف تفاصيل حالتك، وبتبعت التقرير اليومي.</div>
     <label for="ph">رقم موبايلك</label><input id="ph" type="tel" inputmode="numeric" autocomplete="username" maxlength="16" dir="ltr" placeholder="07XXXXXXXX">
-    <label for="pin">الرمز (6 أرقام، وصلك من المركز على الواتساب)</label><div class="pwr"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" dir="ltr"><button type="button" id="eye" aria-label="فرجيني الرمز">👁</button></div>
+    <label for="pin">الرمز (6 أرقام)</label><div class="pwr"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" dir="ltr"><button type="button" id="eye" aria-label="فرجيني الرمز">👁</button></div>
     <button class="btn" id="go">دخول</button>
     ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
-    <div class="mut" style="margin-top:12px">نسيت الرمز؟ احكي مع المركز على الواتساب.</div></div>
+    <div class="mut" style="margin-top:12px">نسيت الرمز؟ احكي مع المركز على الواتساب، وبنبعتلك رابط تختار فيه رمز جديد.</div></div>
   <div class="mut" style="text-align:center">🔒 معلومات المرضى سرّية: ممنوع تصويرها أو مشاركتها مع أي حدا. <a href="/privacy.html">سياسة الخصوصية</a></div>`;
   const go = async () => {
     const ph = digits($('#ph').value).replace(/\D/g, ''), pin = digits($('#pin').value).replace(/\D/g, '');
@@ -223,7 +250,8 @@ function menu() {
   };
 }
 $('#menu').onclick = () => { if (D) menu() };
-load();
+const INV = new URLSearchParams(location.search).get('inv');
+if (INV) showSetup(INV); else load();
 </script>
 </body>
 </html>
