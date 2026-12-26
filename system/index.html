@@ -442,7 +442,7 @@ addEventListener('popstate', e => {
   render(c.y);
 });
 document.addEventListener('click', () => { if (S.token && S.boot) navSync() }, true);
-const touched = e => { if (S.view === 'form' && e.target.closest && e.target.closest(e.type === 'click' ? '#seg,#seg2,#quick,#iadd,#isplit,#paySug,#it button' : '#app')) S.dirty = true };
+const touched = e => { if (S.view === 'form' && e.target.closest && e.target.closest(e.type === 'click' ? '#seg,#seg2,#quick,#fW,#fCal,#iadd,#isplit,#paySug,#it button' : '#app')) S.dirty = true };
 document.addEventListener('input', touched); document.addEventListener('click', touched);
 async function render(y) {
   const { v, arg } = SCR[LV - 1], k = S.k = (S.k || 0) + 1;
@@ -568,8 +568,11 @@ async function openCaseForm(existing) {
     <label>نوع الخدمة</label><div class="seg" id="seg">${['companion', 'nurse', 'visit'].map(k => `<button type="button" data-t="${k}" class="${c.serviceType === k ? 'on' : ''}">${k === 'visit' ? 'زيارة مفردة' : SVC[k]}</button>`).join('')}</div>
     <div id="shiftBox"><label>الشفت</label><div class="seg" id="seg2">${['8', '12', '24'].map(k => `<button type="button" data-s="${k}" class="${String(c.shift) === k ? 'on' : ''}">${k === '24' ? 'مقيم 24 ساعة' : k + ' ساعات'}</button>`).join('')}</div></div>
     <div id="visitBox"><label>نوع الإجراء</label><select data-k="visitProc">${opt(st.visitProcs, c.visitProc)}</select></div>
-    <div class="g2"><div>${F('startDate', 'تاريخ البداية', 'date')}</div><div id="daysBox">${F('days', 'عدد الأيام', 'number', 'inputmode="numeric"')}</div></div>
+    <div class="g2" id="dateRow"><div>${F('startDate', 'تاريخ البداية', 'date')}</div><div id="daysBox">${F('days', 'عدد الأيام', 'number', 'inputmode="numeric"')}</div></div>
     <div class="btns" id="quick" style="margin-top:6px">${[['1', 'يوم'], ['7', 'أسبوع'], ['14', 'أسبوعين'], ['30', 'شهر'], ['60', 'شهرين']].map(x => `<button type="button" class="btn ghost sm" data-d="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <div id="wdBox"><label>أيام الدوام</label>
+      <div class="chips" id="fW" style="flex-wrap:wrap"><button type="button" class="chip" data-w="all">كل يوم</button>${[6, 0, 1, 2, 3, 4, 5].map(k => `<button type="button" class="chip" data-w="${k}">${WD_S[k]}</button>`).join('')}<button type="button" class="chip" data-w="cal">📅 من التقويم</button></div>
+      <div id="fCal" style="display:none"></div></div>
     <div class="price-box"><div class="row"><span class="grow mut" id="plabel"></span><span class="mut">من الجدول</span></div>
       <div class="g3"><div><label>السعر الأساسي</label><input data-k="basePrice" type="number" inputmode="decimal" value="${esc(c.basePrice || '')}"></div>
       <div><label>خصم</label><input data-k="discount" type="number" inputmode="decimal" value="${esc(c.discount || '0')}"></div>
@@ -612,16 +615,49 @@ async function openCaseForm(existing) {
     $('#staffSel').innerHTML = '<option value="">— بدون تعيين —</option>' + list.map(s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}${all ? ' (' + esc(s.type || '') + ')' : ''} — ${esc(s.area || '')} ${busy[s.id] && busy[s.id] !== c.id ? '(مشغول)' : '(متاح)'}</option>`).join('');
     $('#staffHint').textContent = !avail.length ? '⚠️ ما في طاقم بالنظام لسا. ضيفهم من «الطاقم» تحت (زر + أو «استيراد من شيت الموظفين»)، وبعدها اختار من هون.' : all ? 'ما في ' + (type === 'companion' ? 'مرافقين' : 'ممرضين') + ' بالنظام، فطالعين كل الطاقم.' : '';
   };
+  /* أيام الدوام: كل يوم (السعر من الجدول زي قبل)، أو أيام بالأسبوع، أو تواريخ من التقويم: أيام الدوام × سعر اليوم.
+     بتنحفظ بآخر «الباقة» («— أيام الدوام: …» أو «— التواريخ: …»)، وما في عمود جديد بالشيت */
+  const pkgTail = (() => { const t = String(c.pkgLabel || ''), i = t.indexOf(' + تمديد'); return i >= 0 ? t.slice(i) : '' })();
+  const sc0 = parseSched(String(c.pkgLabel || '').split(' + تمديد')[0]);
+  let fwd = sc0 && sc0.wd ? sc0.wd.slice() : [], fcal = !!(sc0 && sc0.cal);
+  const FC = { cm: (c.startDate || today()).slice(0, 7), picks: sc0 && sc0.cal ? sc0.cal.slice() : [] };
+  const dailyOf = tb => n((((tb || {})[type] || {})[shift] || [])[0]);
+  const sched = () => {
+    if (fcal) return { mode: 'cal', work: FC.picks.length };
+    if (!fwd.length) return { mode: 'all' };
+    const d = Math.max(0, Math.round(n(val('days')))), st0 = val('startDate'); let w = 0;
+    if (st0) for (let i = 0; i < d; i++) if (fwd.indexOf(dowOf(addDays(st0, i))) >= 0) w++;
+    return { mode: 'wd', work: w };
+  };
+  const drawW = () => {
+    $('#fW').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x.dataset.w === 'cal' ? fcal : x.dataset.w === 'all' ? !fcal && !fwd.length : !fcal && fwd.indexOf(+x.dataset.w) >= 0));
+    $('#fCal').style.display = fcal ? '' : 'none'; $('#dateRow').style.display = $('#quick').style.display = fcal || type === 'visit' ? 'none' : '';
+    if (fcal) calDraw($('#fCal'), FC, () => { if (FC.picks.length) { setv('startDate', FC.picks[0]); setv('days', dDiff(FC.picks[FC.picks.length - 1], FC.picks[0]) + 1) } recalc(true) });
+  };
+  $('#fW').querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+    const k = b.dataset.w;
+    if (k === 'cal') fcal = true;
+    else { fcal = false; if (k === 'all') fwd = []; else { const i = +k; fwd = fwd.indexOf(i) >= 0 ? fwd.filter(x => x !== i) : fwd.concat(i); if (fwd.length === 7) fwd = [] } fwd.sort((a, b2) => (a + 1) % 7 - (b2 + 1) % 7) }
+    drawW(); recalc(true);
+  });
   const recalc = (fromTable) => {
     $('#shiftBox').style.display = type === 'visit' ? 'none' : '';
+    $('#wdBox').style.display = type === 'visit' ? 'none' : '';
     $('#visitBox').style.display = type === 'visit' ? '' : 'none';
     $('#daysBox').style.display = type === 'visit' ? 'none' : '';
-    $('#quick').style.display = type === 'visit' ? 'none' : '';
+    $('#quick').style.display = type === 'visit' || fcal ? 'none' : '';
+    $('#dateRow').style.display = fcal ? 'none' : '';
     let hint = '';
     if (type !== 'visit') {
-      const r = calcPrice(st.prices, type, shift, val('days'));
-      $('#plabel').textContent = r.label ? r.label + ' = ' + fmt(r.price) + ' د.أ' : '';
-      if (fromTable) { setv('basePrice', r.price || ''); setv('pkgLabel', r.label) }
+      const sd = sched(); let r = calcPrice(st.prices, type, shift, val('days')), lbl = r.label;
+      if (sd.mode !== 'all') {
+        const dp = dailyOf(st.prices), dd = Math.round(n(val('days'))), span = dd % 30 === 0 ? (dd === 30 ? 'شهر' : dd / 30 + ' شهور') : dd % 7 === 0 ? wkL(dd / 7) : dyL(dd);
+        lbl = sd.mode === 'cal' ? dyL(sd.work) + ' من التقويم' : span + '، ' + perL(fwd.length) + ' بالأسبوع (' + dyL(sd.work) + ' دوام)';
+        r = { price: sd.work * dp, label: lbl + ': ' + dyL(sd.work) + ' × ' + fmt(dp), hint: dp ? '' : '⚠️ ما في سعر يومي بجدول الأسعار لهالخدمة. اكتب السعر بإيدك.' };
+        lbl += sd.mode === 'cal' ? ' — التواريخ: ' + FC.picks.join('، ') : ' — أيام الدوام: ' + wdTxt(fwd);
+      }
+      $('#plabel').textContent = r.label ? r.label + ' = ' + fmt(r.price) + ' د.أ' : (sd.mode === 'cal' ? 'اكبس على أيام الدوام بالتقويم' : '');
+      if (fromTable) { setv('basePrice', r.price || ''); setv('pkgLabel', lbl + pkgTail) }
       hint = r.hint;
     } else {
       $('#plabel').textContent = 'زيارة: اكتب السعر';
@@ -639,10 +675,11 @@ async function openCaseForm(existing) {
   $('#seg2').querySelectorAll('button').forEach(b => b.onclick = () => { shift = b.dataset.s; $('#seg2').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); recalc(true) });
   $('#quick').querySelectorAll('button').forEach(b => b.onclick = () => { setv('days', b.dataset.d); recalc(true) });
   $('#app').querySelector('[data-k="days"]').oninput = () => recalc(true);
+  $('#app').querySelector('[data-k="startDate"]').addEventListener('change', () => { if (fwd.length && !fcal) recalc(true) });
   ['basePrice', 'discount', 'staffPay'].forEach(k => $('#app').querySelector(`[data-k="${k}"]`).oninput = () => recalc(false));
   $('#paySug').onclick = () => {
     if (type === 'visit') { toast('أجرة الزيارة بتتفق عليها'); return }
-    const r = calcPrice(st.pay, type, shift, val('days')); setv('staffPay', r.price || ''); recalc(false);
+    const sd = sched(), r = sd.mode === 'all' ? calcPrice(st.pay, type, shift, val('days')) : { price: sd.work * dailyOf(st.pay) }; setv('staffPay', r.price || ''); recalc(false);
   };
   // الأقساط
   const itb = $('#it tbody');
@@ -654,7 +691,7 @@ async function openCaseForm(existing) {
     itb.innerHTML = ''; const each = Math.floor(total / parts * 100) / 100;
     for (let i = 0; i < parts; i++) addRow(addDays(val('startDate'), i * 30), i === parts - 1 ? Math.round((total - each * (parts - 1)) * 100) / 100 : each);
   };
-  fillStaff(); recalc(!c.basePrice && !existing);
+  fillStaff(); drawW(); recalc(!c.basePrice && !existing);
   /* حالة جديدة: 5 خانات بس، والباقي مخفي مش ممسوح. «كل التفاصيل» بيفرجي النموذج كامل وبيضل اللي تعبّى */
   if (!existing) {
     const app = $('#app'), box = k => app.querySelector(`[data-k="${k}"]`).parentElement;
@@ -1003,18 +1040,47 @@ function extBox() {
 }
 const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], WD_S = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const wdTxt = a => a.map(i => WD[i]).join('، ');
-// يوم عطلة بتاريخ معيّن؟ من سطر التمديد بالملاحظات («🔁 تمديد … من A لـ B … أيام الدوام: …» أو «… التواريخ: …»).
-// بيرجّع null إذا يوم دوام (أو ما في جدول)، وإلا جملة بتشرح الدوام
-function offDay(c, date) {
-  let out = null;
+const perL = k => k === 1 ? 'يوم واحد' : k === 2 ? 'يومين' : k + ' أيام';
+const dyL = k => k === 1 ? 'يوم' : k === 2 ? 'يومين' : k <= 10 ? k + ' أيام' : k + ' يوم';
+const wkL = k => k === 1 ? 'أسبوع' : k === 2 ? 'أسبوعين' : k + ' أسابيع';
+const dowOf = d => { const p = String(d).split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() };
+// جدول الدوام من نص (سطر تمديد أو باقة الحالة): {cal:[تواريخ]} أو {wd:[أيام]} أو null = كل يوم
+function parseSched(t) {
+  t = String(t || '');
+  const ct = t.split('التواريخ: ')[1];
+  if (ct) { const L = ct.split(' (')[0].match(/\d{4}-\d\d-\d\d/g) || []; if (L.length) return { cal: L } }
+  const w = t.match(/أيام الدوام: ([^(+\n]+)/);
+  if (w) { const L = w[1].split('،').map(x => WD.indexOf(x.trim())).filter(i => i >= 0); if (L.length && L.length < 7) return { wd: L } }
+  return null;
+}
+// جدول الدوام بتاريخ معيّن: التمديد اللي بيغطي التاريخ، وإلا باقة الحالة الأصلية (أول جزء قبل « + تمديد»)
+function schedOn(c, date) {
+  let hit = false, sc = null;
   String((c && c.notes) || '').split('\n').forEach(l => {
     const m = l.match(/🔁 تمديد.*?من (\d{4}-\d\d-\d\d) لـ (\d{4}-\d\d-\d\d)/); if (!m || date < m[1] || date > m[2]) return;
-    out = null;
-    const t = (l.split('التواريخ: ')[1] || '').split(' (')[0], w = l.match(/أيام الدوام: ([^(]+)/);
-    if (t) { const L = t.match(/\d{4}-\d\d-\d\d/g) || [], nx = L.find(x => x > date); if (L.indexOf(date) < 0) out = 'أيام محددة من التقويم' + (nx ? '، الدوام الجاي ' + dayName(nx) : '') }
-    else if (w) { const L = w[1].split('،').map(x => WD.indexOf(x.trim())).filter(i => i >= 0), dn = WD.indexOf(dayName(date).split(' ')[0]); if (L.length && L.indexOf(dn) < 0) out = 'دوامها: ' + wdTxt(L) }
+    hit = true; sc = parseSched(l);
   });
-  return out;
+  if (!hit && c && c.startDate && date >= c.startDate && (!c.endDate || date <= c.endDate)) sc = parseSched(String(c.pkgLabel || '').split(' + تمديد')[0]);
+  return sc;
+}
+// يوم عطلة؟ null إذا يوم دوام (أو كل يوم)، وإلا جملة بتشرح الدوام
+function offDay(c, date) {
+  const sc = schedOn(c, date); if (!sc) return null;
+  if (sc.cal) { if (sc.cal.indexOf(date) >= 0) return null; const nx = sc.cal.find(x => x > date); return 'أيام محددة من التقويم' + (nx ? '، الدوام الجاي ' + dayName(nx) : '') }
+  return sc.wd.indexOf(dowOf(date)) >= 0 ? null : 'دوامها: ' + wdTxt(sc.wd);
+}
+// تقويم بتختار منه تواريخ (التمديد ونموذج الحالة). o = {cm: 'YYYY-MM', picks: [], minD}
+const MN = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+function calDraw(box, o, onPick) {
+  const [y, mo] = o.cm.split('-').map(Number), first = o.cm + '-01', len = new Date(Date.UTC(y, mo, 0)).getUTCDate(), off = (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 1) % 7, minD = o.minD || '';
+  let h = ['سبت', 'أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة'].map(x => `<div class="h">${x}</div>`).join('') + '<div></div>'.repeat(off);
+  for (let d = 1; d <= len; d++) { const iso = addDays(first, d - 1); h += `<button type="button" class="chip${o.picks.indexOf(iso) >= 0 ? ' on' : ''}" data-dt="${iso}"${minD && iso < minD ? ' disabled' : ''}>${d}</button>` }
+  box.innerHTML = `<div class="row" style="align-items:center;margin-top:10px"><button type="button" class="btn ghost sm" id="calP">›</button><b class="grow" style="text-align:center">${MN[mo - 1]} ${y}</b><button type="button" class="btn ghost sm" id="calN">‹</button></div>
+    <div class="cal">${h}</div><div class="mut" style="margin-top:6px">اكبس على الأيام اللي فيها دوام. الكبسة الثانية بتشيله.</div>`;
+  const mv = k => { o.cm = new Date(Date.UTC(y, mo - 1 + k, 1)).toISOString().slice(0, 7); calDraw(box, o, onPick) };
+  box.querySelector('#calP').onclick = () => mv(-1); box.querySelector('#calN').onclick = () => mv(1);
+  box.querySelector('#calP').disabled = !!minD && o.cm <= minD.slice(0, 7);
+  box.querySelectorAll('[data-dt]').forEach(b => b.onclick = () => { const v = b.dataset.dt; o.picks = o.picks.indexOf(v) >= 0 ? o.picks.filter(x => x !== v) : o.picks.concat(v).sort(); b.classList.toggle('on', o.picks.indexOf(v) >= 0); onPick() });
 }
 function extForm() {
   const { c } = CUR, st = S.boot.settings, type = c.serviceType, shift = String(c.shift || '24');
@@ -1022,14 +1088,13 @@ function extForm() {
   let from = addDays(c.endDate, 1) > today() ? addDays(c.endDate, 1) : today();
   // per = كم يوم دوام بالأسبوع (7 = كل يوم). dur = المدة من الأزرار بالأيام (7/14/30)، أو '' = «غير هيك» من الخانة
   // كل يوم: السعر من الجدول (يومي/أسبوعي/شهري) زي قبل. أقل من 7: أيام الدوام × سعر اليوم من الجدول.
-  let per = 7, dur = 30, manP = false, manS = false, manDue = false, R = {}, wd = [], cal = false, picks = [], cm = from.slice(0, 7); // wd = أيام الدوام (رقم اليوم 0=الأحد)
-  const perL = k => k === 1 ? 'يوم واحد' : k === 2 ? 'يومين' : k + ' أيام';
-  const dyL = k => k === 1 ? 'يوم' : k === 2 ? 'يومين' : k <= 10 ? k + ' أيام' : k + ' يوم';
-  const wkL = k => k === 1 ? 'أسبوع' : k === 2 ? 'أسبوعين' : k + ' أسابيع';
+  let per = 7, dur = 30, manP = false, manS = false, manDue = false, R = {}, wd = [], cal = false, picks = []; // wd = أيام الدوام (رقم اليوم 0=الأحد)
+  // نفس أيام الدوام اللي كانت آخر يوم بالباقة (إذا كانت أيام بالأسبوع)
+  { const sc = schedOn(c, c.endDate); if (sc && sc.wd) { wd = sc.wd.slice(); per = wd.length } }
   modal(`<h3>🔁 تمديد باقة ${esc(c.ptName || '')}</h3>
     <div class="mut">نفس المعلومات ونفس ${esc((staffById(c.staffId) || {}).name || 'المرافق')}.</div>
     <label>أيام الدوام</label>
-    <div class="chips" id="extW" style="flex-wrap:wrap"><button class="chip on" data-w="all">كل يوم</button>${[6, 0, 1, 2, 3, 4, 5].map(k => `<button class="chip" data-w="${k}">${WD_S[k]}</button>`).join('')}<button class="chip" data-w="cal">📅 من التقويم</button></div>
+    <div class="chips" id="extW" style="flex-wrap:wrap"><button class="chip${wd.length ? '' : ' on'}" data-w="all">كل يوم</button>${[6, 0, 1, 2, 3, 4, 5].map(k => `<button class="chip${wd.indexOf(k) >= 0 ? ' on' : ''}" data-w="${k}">${WD_S[k]}</button>`).join('')}<button class="chip" data-w="cal">📅 من التقويم</button></div>
     <div id="extCal" style="display:none"></div>
     <div id="extNorm"><label>المدة</label>
     <div class="chips" id="extQ"><button class="chip" data-d="7">أسبوع</button><button class="chip" data-d="14">أسبوعين</button><button class="chip on" data-d="30">شهر</button><button class="chip" data-d="">غير هيك</button></div>
@@ -1092,19 +1157,8 @@ function extForm() {
       if (!dur) { q('#extD').value = ''; q('#extD').focus() }
       calc();
     });
-    const MN = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
-    const minD = addDays(c.endDate, 1);
-    const drawCal = () => {
-      const [y, mo] = cm.split('-').map(Number), first = cm + '-01', len = new Date(Date.UTC(y, mo, 0)).getUTCDate(), off = (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 1) % 7;
-      let h = ['سبت', 'أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة'].map(x => `<div class="h">${x}</div>`).join('') + '<div></div>'.repeat(off);
-      for (let d = 1; d <= len; d++) { const iso = addDays(first, d - 1); h += `<button class="chip${picks.indexOf(iso) >= 0 ? ' on' : ''}" data-dt="${iso}"${iso < minD ? ' disabled' : ''}>${d}</button>` }
-      q('#extCal').innerHTML = `<div class="row" style="align-items:center;margin-top:10px"><button class="btn ghost sm" id="calP">›</button><b class="grow" style="text-align:center">${MN[mo - 1]} ${y}</b><button class="btn ghost sm" id="calN">‹</button></div>
-        <div class="cal">${h}</div><div class="mut" style="margin-top:6px">اكبس على الأيام اللي فيها دوام. الكبسة الثانية بتشيله.</div>`;
-      const mv = k => { const t = new Date(Date.UTC(y, mo - 1 + k, 1)); cm = t.toISOString().slice(0, 7); drawCal() };
-      q('#calP').onclick = () => mv(-1); q('#calN').onclick = () => mv(1);
-      q('#calP').disabled = cm <= minD.slice(0, 7);
-      q('#extCal').querySelectorAll('[data-dt]').forEach(b => b.onclick = () => { const v = b.dataset.dt; picks = picks.indexOf(v) >= 0 ? picks.filter(x => x !== v) : picks.concat(v).sort(); b.classList.toggle('on', picks.indexOf(v) >= 0); calc() });
-    };
+    const CO = { cm: from.slice(0, 7), picks: [], minD: addDays(c.endDate, 1) };
+    const drawCal = () => calDraw(q('#extCal'), CO, () => { picks = CO.picks; calc() });
     q('#extDue').onchange = () => { manDue = true };
     q('#extD').oninput = calc;
     q('#extP').oninput = () => { manP = true; calc() };
