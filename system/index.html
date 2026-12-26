@@ -473,7 +473,7 @@ async function viewDash() {
   $('#app').innerHTML = `
     <h2>أهلاً ${esc(S.boot.me.name.split(' ')[0])} 🤍</h2>
     <h3>التنبيهات (${d.alerts.length})</h3>${al}
-    <div class="card"><h3 style="margin-top:0">الحالات الشغّالة</h3>${d.active.length ? d.active.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.svc)} — ${esc(c.staffName || 'بدون طاقم')} — ${esc(endLbl(c.endDate))}</div><button class="btn wa sm" style="margin-top:8px" data-q="${esc(c.id)}">تقرير اليوم</button></div></div>`).join('') : '<div class="mut">ما في حالات شغّالة</div>'}</div>
+    <div class="card"><h3 style="margin-top:0">الحالات الشغّالة</h3>${d.active.length ? d.active.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.svc)} — ${esc(c.staffName || 'بدون طاقم')} — ${esc(endLbl(c.endDate))}</div></div><button class="btn wa sm" style="flex-shrink:0" data-q="${esc(c.id)}">تقرير اليوم</button></div>`).join('') : '<div class="mut">ما في حالات شغّالة</div>'}</div>
     <h3>أرقام شهر ${esc(d.month)}</h3>
     <div class="kpis">
       <div class="kpi navy"><div class="v">${d.activeCount}</div><div class="l">حالات شغّالة</div></div>
