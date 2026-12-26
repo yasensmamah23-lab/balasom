@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D3264">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>صفحة الطاقم — بلسم الشفاء</title>
+<link rel="icon" href="/assets/favicon.png">
+<style>
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:swap;src:url(../assets/fonts/plex-arabic-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:swap;src:url(../assets/fonts/plex-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:700;font-display:swap;src:url(../assets/fonts/plex-arabic-700.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:700;font-display:swap;src:url(../assets/fonts/plex-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+:root{--navy:#0D3264;--gold:#E8A532;--cream:#FAF7EF;--line:#e6e2d6;--ink:#1d2433;--mut:#6b7280;--red:#C0392B;--green:#2e7d4f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--cream);color:var(--ink);font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:16px}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;display:flex;align-items:center;gap:8px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+header img{width:34px;height:34px;object-fit:contain;background:#fff;border-radius:50%;padding:3px}
+header b{flex:1;font-size:16px}
+header button,header a{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
+main{max-width:640px;margin:0 auto;padding:14px 16px 40px}
+h2{color:var(--navy);margin:8px 0 12px;font-size:20px}
+h3{color:var(--navy);margin:0 0 10px;font-size:17px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px}
+input,select,textarea{width:100%;font:inherit;font-size:17px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;min-height:48px;color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.g3 label{margin-top:8px}
+.btn{display:block;width:100%;border:0;border-radius:12px;background:var(--navy);color:#fff;font:inherit;font-weight:700;padding:13px;margin-top:16px;min-height:50px;text-align:center;text-decoration:none}
+.btn.gold{background:var(--gold);color:#1d2433}.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn:disabled{opacity:.6}
+.mut{color:var(--mut);font-size:14px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #f1eee6}
+.row:last-child{border-bottom:0}
+.row span:first-child{color:var(--mut);flex-shrink:0}
+.row span:last-child{text-align:left;font-weight:700}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 4px;font:inherit;font-size:15px;min-height:46px;color:var(--navy)}
+.tabs button.on{background:var(--navy);color:#fff;font-weight:700}
+.rep summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:30px}
+.rep summary::-webkit-details-marker{display:none}
+.rep summary b{color:var(--navy)}
+.err{background:#fdecea;color:var(--red);border-radius:10px;padding:10px;margin-top:12px;font-size:15px}
+.okbox{background:#e2f3e8;color:var(--green);border-radius:12px;padding:14px;font-weight:700;margin-bottom:12px}
+.warn{background:#fff3da;color:#7a4f00;border-radius:12px;padding:12px;margin-bottom:12px;font-size:15px}
+.note{background:#fff8e6;border:1px solid #f3dca5;border-radius:12px;padding:12px;margin-bottom:12px}
+.spin{display:inline-block;width:22px;height:22px;border:3px solid #ccd;border-top-color:var(--navy);border-radius:50%;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.center{text-align:center;padding:40px 0}
+.pwr{position:relative}.pwr input{padding-left:52px}
+.pwr button{position:absolute;left:4px;top:4px;bottom:4px;width:44px;border:0;background:transparent;font-size:20px;border-radius:8px}
+.logo{display:block;width:150px;margin:6px auto 4px}
+.case{display:flex;align-items:center;gap:10px;cursor:pointer}
+.case .grow{flex:1}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:15px;color:var(--ink)}
+.chk input{width:24px;min-height:24px;height:24px;margin-top:2px;flex-shrink:0}
+.allergy{color:var(--red)}
+main a[href^="tel"]{display:inline-block;min-height:40px;line-height:40px;color:var(--navy);font-weight:700}
+</style>
+</head>
+<body>
+<header><img src="/assets/emblem-96.png" alt=""><b>بلسم الشفاء — الطاقم</b><a id="call" href="tel:0789188998" style="display:none">📞 الإدارة</a><button id="menu" style="display:none">⋯</button></header>
+<main id="app"></main>
+<script>
+/* صفحة الطاقم: المرافق أو الممرض بيشوف حالته بس، وبيبعت التقرير اليومي.
+   البيانات بتيجي من النظام بعد الدخول، وما بتنخزّن على الجهاز. بيتخزّن بس رمز الدخول (بيخلص لحاله)، و«خروج» بيمسحه. */
+const EXEC_URL = 'https://script.google.com/macros/s/AKfycbwlxzCJD5d7GHP_sl1W3-loCWtkiK19V3aIa6IL4xYmAPgOkw_RiBS7lwHPiX-lTbELig/exec';
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const digits = v => String(v || '').replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0);
+const dayName = d => { const p = String(d || '').split('-').map(Number); return p.length === 3 ? ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + ' ' + p[2] + '/' + p[1] : String(d || '') };
+const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
+const tok = { get() { try { return localStorage.getItem('tqm') } catch (e) { return null } }, set(t) { try { t ? localStorage.setItem('tqm', t) : localStorage.removeItem('tqm') } catch (e) { } } };
+let D = null, CUR = null, tab = 'rep';
+
+function server(fn, ...args) {
+  if (window.__mock) return window.__mock(fn, args);
+  return fetch(EXEC_URL, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+    .then(r => r.json()).catch(() => ({ ok: false, error: navigator.onLine === false ? 'ما في نت، جرّب بعد شوي' : 'النظام مش عم يرد، جرّب بعد شوي' }));
+}
+
+function showLogin(msg) {
+  D = null; CUR = null; $('#menu').style.display = 'none'; $('#call').style.display = 'none';
+  $('#app').innerHTML = `<img class="logo" src="/assets/logo-full.png" alt="بلسم الشفاء">
+  <div class="card"><h3>أهلاً فيك 🤍</h3><div class="mut">من هون بتشوف تفاصيل حالتك، وبتبعت التقرير اليومي.</div>
+    <label for="ph">رقم موبايلك</label><input id="ph" type="tel" inputmode="numeric" autocomplete="username" maxlength="16" dir="ltr" placeholder="07XXXXXXXX">
+    <label for="pin">الرمز (6 أرقام، وصلك من المركز على الواتساب)</label><div class="pwr"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" dir="ltr"><button type="button" id="eye" aria-label="فرجيني الرمز">👁</button></div>
+    <button class="btn" id="go">دخول</button>
+    ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
+    <div class="mut" style="margin-top:12px">نسيت الرمز؟ احكي مع المركز على الواتساب.</div></div>`;
+  const go = async () => {
+    const ph = digits($('#ph').value).replace(/\D/g, ''), pin = digits($('#pin').value).replace(/\D/g, '');
+    if (ph.length < 9) return showLogin('اكتب رقم موبايلك كامل');
+    if (pin.length !== 6) return showLogin('الرمز لازم يكون 6 أرقام');
+    $('#go').disabled = true; $('#go').innerHTML = '<span class="spin"></span>';
+    const r = await server('staffLogin', ph, pin);
+    if (r && r.ok) { tok.set(r.token); load() } else showLogin((r && r.error) || 'الرقم أو الرمز غلط');
+  };
+  $('#eye').onclick = () => { const p = $('#pin'); p.type = p.type === 'password' ? 'text' : 'password' };
+  $('#go').onclick = go; $('#pin').onkeydown = e => { if (e.key === 'Enter') go() };
+}
+
+async function load(keepCase) {
+  if (!tok.get()) return showLogin();
+  $('#app').innerHTML = '<div class="center"><span class="spin"></span></div>';
+  const r = await server('staffGet', tok.get());
+  if (!r || !r.ok) { if (r && r.auth) tok.set(null); return showLogin(r && r.error) }
+  D = r.data; $('#menu').style.display = ''; $('#call').style.display = ''; $('#call').href = 'tel:' + (D.office || '0789188998');
+  const keep = keepCase && D.cases.find(c => c.id === keepCase);
+  if (keep) openCase(keep.id); else if (D.cases.length === 1) openCase(D.cases[0].id); else home();
+}
+
+const doneToday = c => c.reports.some(r => r.date === D.today);
+
+function home() {
+  CUR = null;
+  const first = (D.me.name || '').split(' ')[0];
+  $('#app').innerHTML = `<h2>أهلاً ${esc(first)} 🤍</h2>
+    ${D.cases.length ? D.cases.map(c => `<div class="card case" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.name || 'المريض')}</b><div class="mut">${esc(c.shift)}${c.area ? ' — ' + esc(c.area) : ''}</div></div>${doneToday(c) ? '<span style="color:var(--green);font-weight:700">✓ تقرير اليوم</span>' : '<span style="color:var(--red);font-weight:700">تقرير اليوم ناقص</span>'}</div>`).join('')
+      : '<div class="card">ما في عندك حالة هلأ. لما المركز يعيّنك على حالة، بتطلع هون.</div>'}`;
+  document.querySelectorAll('[data-c]').forEach(e => e.onclick = () => openCase(e.dataset.c));
+}
+
+function openCase(id) { CUR = D.cases.find(c => c.id === id); tab = doneToday(CUR) ? 'pt' : 'rep'; show() }
+
+function show() {
+  const c = CUR;
+  $('#app').innerHTML = `${D.cases.length > 1 ? '<button class="btn ghost" id="bk" style="margin:0 0 10px;min-height:42px;padding:8px">→ كل حالاتي</button>' : ''}
+    <h2>${esc(c.name || 'المريض')}</h2>
+    ${c.note ? `<div class="note"><b>📌 من الإدارة:</b><div style="margin-top:4px;white-space:pre-line">${esc(c.note)}</div></div>` : ''}
+    <div class="tabs">${[['rep', 'تقرير اليوم'], ['pt', 'المريض'], ['old', 'تقاريري']].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>
+    <div id="tc"></div>`;
+  if ($('#bk')) $('#bk').onclick = home;
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; show() });
+  ({ rep: tabRep, pt: tabPt, old: tabOld })[tab]();
+}
+
+function tabPt() {
+  const c = CUR;
+  const rows = [['المريض', [c.gender, c.age ? c.age + ' سنة' : ''].filter(Boolean).join('، ')], ['التشخيص', c.diagnosis], ['الأمراض المزمنة', c.chronic], ['الأدوية', c.meds], ['الحركة', c.mobility], ['الأجهزة الطبية', c.devices]];
+  const map = safeUrl(c.location);
+  $('#tc').innerHTML = `${c.allergy ? `<div class="warn allergy"><b>⚠️ حساسية:</b> ${esc(c.allergy)}</div>` : ''}
+    <div class="card"><h3>المريض</h3>${rows.filter(x => String(x[1] || '').trim()).map(x => `<div class="row"><span>${x[0]}</span><span>${esc(x[1])}</span></div>`).join('') || '<div class="mut">ما في معلومات لسا</div>'}</div>
+    <div class="card"><h3>دوامك</h3><div class="row"><span>الشفت</span><span>${esc(c.shift)}</span></div>
+      ${c.startDate ? `<div class="row"><span>من</span><span>${esc(dayName(c.startDate))}</span></div>` : ''}${c.endDate ? `<div class="row"><span>لـ</span><span>${esc(dayName(c.endDate))}</span></div>` : ''}</div>
+    <div class="card"><h3>العنوان</h3>${[c.area, c.address].filter(Boolean).length ? `<div>${esc([c.area, c.address].filter(Boolean).join(' — '))}</div>` : '<div class="mut">بتوصلك من الإدارة</div>'}
+      ${c.homeNotes ? `<div class="mut" style="margin-top:6px">${esc(c.homeNotes)}</div>` : ''}
+      ${map ? `<a class="btn gold" target="_blank" rel="noopener" href="${esc(map)}">📍 افتح الموقع على الخريطة</a>` : ''}</div>
+    <div class="mut">أي سؤال أو تغيير، احكي مع الإدارة: <a href="tel:${esc(D.office)}" dir="ltr">${esc(D.office)}</a></div>`;
+}
+
+function tabOld() {
+  const rs = CUR.reports;
+  $('#tc').innerHTML = rs.length ? rs.map((r, i) => `<details class="card rep" ${i === 0 ? 'open' : ''}><summary><b>${esc(dayName(r.date))}</b><span class="mut">⌄</span></summary>
+    <div style="margin-top:8px">${r.items.map(x => `<div class="row"><span>${esc(String(x[0]).replace(/\s*\(مثال[^)]*\)/, ''))}</span><span>${esc(x[1])}</span></div>`).join('')}</div></details>`).join('')
+    : '<div class="card mut">لسا ما بعتت تقارير على هالحالة.</div>';
+}
+
+const SEL = {
+  'الوعي': ['واعي ومنتبه', 'نعسان', 'مشوّش', 'ما بيستجيب'],
+  'الأكل والشرب': ['أكل وشرب منيح', 'أكل شوي', 'ما أكل', 'أكل بالأنبوب'],
+  'الإخراج': ['طبيعي', 'إمساك', 'إسهال', 'حفاض وتغيّر', 'قسطرة'],
+  'الجلد ومناطق الضغط': ['سليم', 'احمرار', 'جرح أو تقرّح'],
+  'التقييم العام': ['مستقر', 'أحسن من مبارح', 'أسوأ من مبارح (بدّه متابعة)'],
+};
+function tabRep() {
+  const c = CUR, done = doneToday(c);
+  const sel = (k, l) => `<label>${l}</label><select data-k="${k}"><option value=""></option>${SEL[k].map(x => `<option>${x}</option>`).join('')}</select>`;
+  const num = (k, l, ph) => `<div><label>${l}</label><input data-k="${k}" inputmode="decimal" dir="ltr" placeholder="${ph || ''}"></div>`;
+  $('#tc').innerHTML = `${done ? '<div class="okbox">✓ تقرير اليوم وصل. يعطيك العافية 🤍<div class="mut" style="color:var(--green);font-weight:400;margin-top:4px">إذا في إشي جديد صار، بتقدر تبعت تقرير ثاني.</div></div>' : ''}
+    <div class="card">
+      <label>تاريخ التقرير</label><input type="date" id="rdate" value="${esc(D.today)}" max="${esc(D.today)}">
+      ${sel('التقييم العام', 'الوضع العام اليوم *')}
+      <h3 style="margin-top:16px">القراءات <span class="mut">(إذا قستها)</span></h3>
+      <div class="g3">${num('الضغط (مثال 120/80)', 'الضغط', '120/80')}${num('النبض', 'النبض')}${num('الحرارة (°C)', 'الحرارة', '37')}${num('نسبة الأكسجين %', 'الأكسجين %')}${num('السكر', 'السكر')}${num('التنفس', 'التنفس')}</div>
+      <label>الألم (من 0 لـ 10)</label><select data-k="مستوى الألم"><option value=""></option>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => `<option>${i}</option>`).join('')}</select>
+      ${sel('الوعي', 'الوعي')}${sel('الأكل والشرب', 'الأكل والشرب')}${sel('الإخراج', 'الإخراج')}${sel('الجلد ومناطق الضغط', 'الجلد ومناطق الضغط')}
+      <label>الحركة والتقليب</label><input data-k="الحركة والتقليب" placeholder="مثلاً: قلّبته كل ساعتين، مشي بالبيت">
+      <label>الأدوية اللي انعطت</label><textarea data-k="الأدوية اللي انعطت" placeholder="اسم الدوا والساعة"></textarea>
+      <label>ملاحظات</label><textarea data-k="ملاحظات" placeholder="أي إشي لازم الإدارة أو الأهل يعرفوه"></textarea>
+      <label class="chk"><input type="checkbox" id="agree"> <span>أقر أنا <b>${esc(D.me.name)}</b> أن المعلومات بهالتقرير صحيحة، وأني قدّمت الرعاية المذكورة فيه.</span></label>
+      <div id="rerr"></div>
+      <button class="btn" id="send">ابعت التقرير</button>
+      <div class="mut" style="margin-top:10px">التقرير بيوصل للإدارة، وبتوصل منه رسالة للأهل بعد المراجعة.</div>
+    </div>`;
+  $('#send').onclick = async () => {
+    const err = t => { $('#rerr').innerHTML = '<div class="err">' + esc(t) + '</div>' };
+    const rep = { date: $('#rdate').value, agree: $('#agree').checked };
+    document.querySelectorAll('#tc [data-k]').forEach(e => rep[e.dataset.k] = digits(e.value).trim());
+    if (!rep['التقييم العام']) return err('اختار الوضع العام اليوم');
+    if (Object.keys(rep).filter(k => k !== 'date' && k !== 'agree' && rep[k]).length < 3) return err('عبّي التقرير أكثر لو سمحت');
+    if (!rep.agree) return err('لازم توافق على الإقرار');
+    const b = $('#send'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    const r = await server('staffReport', tok.get(), CUR.id, rep);
+    if (r && r.ok) { const id = CUR.id; await load(id); tab = 'rep'; if (CUR) show(); window.scrollTo(0, 0); return }
+    if (r && r.auth) { tok.set(null); return showLogin(r.error) }
+    b.disabled = false; b.textContent = 'ابعت التقرير'; err((r && r.error) || 'ما انبعت، جرّب كمان شوي');
+  };
+}
+
+function menu() {
+  $('#app').innerHTML = `<h2>حسابي</h2><div class="card"><div class="row"><span>الاسم</span><span>${esc(D.me.name)}</span></div><div class="row"><span>الإدارة</span><span><a href="tel:${esc(D.office)}" dir="ltr">${esc(D.office)}</a></span></div></div>
+    <div class="card"><h3>غيّر الرمز</h3>
+      <label>الرمز الحالي</label><input id="op" type="password" inputmode="numeric" maxlength="6" dir="ltr">
+      <label>الرمز الجديد (6 أرقام)</label><input id="np" type="password" inputmode="numeric" maxlength="6" dir="ltr">
+      <div id="perr"></div><button class="btn" id="cp">غيّر الرمز</button></div>
+    <button class="btn ghost" id="back">→ رجوع</button><button class="btn ghost" id="out" style="color:var(--red)">خروج</button>`;
+  $('#back').onclick = () => CUR ? show() : (D.cases.length === 1 ? openCase(D.cases[0].id) : home());
+  $('#out').onclick = () => { const t = tok.get(); tok.set(null); if (t) server('staffLogout', t); showLogin() };
+  $('#cp').onclick = async () => {
+    const op = digits($('#op').value).replace(/\D/g, ''), np = digits($('#np').value).replace(/\D/g, '');
+    const err = (t, good) => { $('#perr').innerHTML = `<div class="${good ? 'okbox' : 'err'}" style="margin-top:12px">${esc(t)}</div>` };
+    if (np.length !== 6) return err('الرمز الجديد لازم يكون 6 أرقام');
+    $('#cp').disabled = true;
+    const r = await server('staffChangePin', tok.get(), op, np);
+    $('#cp').disabled = false;
+    if (r && r.ok) { tok.set(r.token); $('#op').value = $('#np').value = ''; return err('تغيّر الرمز ✅ احفظه عندك.', true) }
+    if (r && r.auth) { tok.set(null); return showLogin(r.error) }
+    err((r && r.error) || 'ما تغيّر، جرّب كمان شوي');
+  };
+}
+$('#menu').onclick = () => { if (D) menu() };
+load();
+</script>
+</body>
+</html>
