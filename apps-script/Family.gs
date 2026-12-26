@@ -153,10 +153,15 @@ function famAdmin(token, action, p) {
       const c = readAll_('Cases').find(x => x.id === caseId);
       return { ok: true, data: r ? { nid: r.nid, active: r.active, hasPw: !!r.hash, updatedAt: r.updatedAt, open: famOpen_(c), until: famUntil_(c) } : null };
     }
-    if (action !== 'set' && action !== 'off') throw new Error('أمر غير معروف');
+    if (['set', 'off', 'invite'].indexOf(action) < 0) throw new Error('أمر غير معروف');
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      if (!readAll_('Cases').some(x => x.id === caseId)) throw new Error('الحالة مش موجودة');
+      const cs = readAll_('Cases').find(x => x.id === caseId);
+      if (!cs) throw new Error('الحالة مش موجودة');
+      if (action === 'invite') {   // رابط التسجيل (26/12): لازم العقد موقّع والحالة شغّالة
+        if (cs.contractStatus !== 'موقّع') throw new Error('لازم الأهل يوقّعوا العقد أول');
+        if (!famOpen_(cs)) throw new Error('الحالة مش شغّالة، فالأهل ما بيقدروا يدخلوا');
+      }
       const sh = famSheet_(); const r = famRows_().find(x => x.caseId === caseId);
       if (action === 'off') {
         if (r) sh.getRange(r._row, FAM_HEAD.indexOf('active') + 1).setValue('لا');
@@ -165,16 +170,16 @@ function famAdmin(token, action, p) {
       }
       const nid = famNid_(p.nid);
       if (nid.length !== 10) throw new Error('الرقم الوطني لازم يكون 10 أرقام');
-      const pw = String(p.pw || '');
+      const pw = action === 'invite' ? '' : String(p.pw || '');
       if (pw && pw.length < 6) throw new Error('كلمة سر الأهل لازم 6 أحرف على الأقل');
-      if (!pw && !(r && r.hash)) throw new Error('اعمل كلمة سر للأهل');
+      if (action === 'set' && !pw && !(r && r.hash)) throw new Error('اعمل كلمة سر للأهل');
       const row = { caseId, nid, salt: r ? r.salt : '', hash: r ? r.hash : '', active: 'نعم', updatedAt: now_(), updatedBy: user.username };
       if (pw) { row.salt = Utilities.getUuid(); row.hash = hash_(row.salt, pw); }
       const vals = FAM_HEAD.map(h => row[h]);
       if (r) sh.getRange(r._row, 1, 1, vals.length).setNumberFormat('@').setValues([vals]);
       else appendText_(sh, vals);
-      log_(user.username, pw ? 'كلمة سر الأهل' : 'دخول الأهل', 'Cases', caseId);
-      return { ok: true, data: true };
+      log_(user.username, action === 'invite' ? 'رابط تسجيل للأهل' : pw ? 'كلمة سر الأهل' : 'دخول الأهل', 'Cases', caseId);
+      return { ok: true, data: action === 'invite' ? { code: invNew_('f', caseId) } : true };
     } finally { lock.releaseLock(); }
   } catch (e) {
     if (String(e.message) === 'AUTH') return { ok: false, auth: true, error: 'انتهت الجلسة، ادخل من جديد' };

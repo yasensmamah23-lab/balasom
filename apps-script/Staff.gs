@@ -200,7 +200,7 @@ function staffAdmin(token, action, p) {
       const r = tqRows_(TQ_SHEET, TQ_HEAD).find(x => x.staffId === String(p.staffId || ''));
       return { ok: true, data: r ? { phone: r.phone, active: r.active, hasPin: !!r.hash, updatedAt: r.updatedAt } : null };
     }
-    if (['set', 'off', 'noteSet'].indexOf(action) < 0) throw new Error('أمر غير معروف');
+    if (['set', 'off', 'noteSet', 'invite'].indexOf(action) < 0) throw new Error('أمر غير معروف');
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
       if (action === 'noteSet') {
@@ -225,16 +225,17 @@ function staffAdmin(token, action, p) {
       const phone = tqPhone_(p.phone || s.phone);
       if (phone.length !== 10 || phone.indexOf('07') !== 0) throw new Error('رقم الموبايل لازم يكون 10 أرقام ويبلّش بـ 07');
       if (tqRows_(TQ_SHEET, TQ_HEAD).some(x => x.phone === phone && x.staffId !== staffId && x.active !== 'لا')) throw new Error('هالرقم مستعمل لشخص ثاني بالطاقم');
-      const pin = tqPin_(p.pin);
+      const pin = action === 'invite' ? '' : tqPin_(p.pin);
       if (pin && pin.length !== 6) throw new Error('الرمز لازم يكون 6 أرقام');
-      if (!pin && !(r && r.hash)) throw new Error('اعمل رمز للدخول');
+      if (action === 'set' && !pin && !(r && r.hash)) throw new Error('اعمل رمز للدخول');
+      if (action === 'invite' && s.active === 'لا') throw new Error('مكتوب «مش شغّال معنا»');
       const row = { staffId, phone, salt: r ? r.salt : '', hash: r ? r.hash : '', active: 'نعم', updatedAt: now_(), updatedBy: user.username };
       if (pin) { row.salt = Utilities.getUuid(); row.hash = hash_(row.salt, pin); }
       const vals = TQ_HEAD.map(h => row[h]);
       if (r) sh.getRange(r._row, 1, 1, vals.length).setNumberFormat('@').setValues([vals]);
       else appendText_(sh, vals);
-      log_(user.username, pin ? 'رمز صفحة الطاقم' : 'دخول الطاقم', 'Staff', staffId);
-      return { ok: true, data: { phone } };
+      log_(user.username, action === 'invite' ? 'رابط تسجيل للطاقم' : pin ? 'رمز صفحة الطاقم' : 'دخول الطاقم', 'Staff', staffId);
+      return { ok: true, data: action === 'invite' ? { phone, code: invNew_('s', staffId) } : { phone } };
     } finally { lock.releaseLock(); }
   } catch (e) {
     if (String(e.message) === 'AUTH') return { ok: false, auth: true, error: 'انتهت الجلسة، ادخل من جديد' };

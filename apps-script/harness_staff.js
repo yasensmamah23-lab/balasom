@@ -23,7 +23,7 @@ const ctx = {
 };
 ctx.global = ctx; vm.createContext(ctx);
 const dir = __dirname;
-vm.runInContext(fs.readFileSync(dir + '/excerpt.js', 'utf8') + '\n' + fs.readFileSync(dir + '/Family.gs', 'utf8') + '\n' + fs.readFileSync(dir + '/Staff.gs', 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(dir + '/excerpt.js', 'utf8') + '\n' + fs.readFileSync(dir + '/Family.gs', 'utf8') + '\n' + fs.readFileSync(dir + '/Staff.gs', 'utf8') + '\n' + fs.readFileSync(dir + '/Invite.gs', 'utf8'), ctx);
 
 const H = ['id', 'status', 'ptName', 'ptGender', 'ptAge', 'ptDiagnosis', 'ptChronic', 'ptMeds', 'ptAllergy', 'ptMobility', 'ptDevices', 'ptArea', 'ptAddress', 'ptLocation', 'homeNotes', 'reqName', 'reqPhone', 'reqPhone2', 'staffId', 'staffPay', 'serviceType', 'shift', 'startDate', 'endDate', 'total', 'pkgLabel', 'notes'];
 sheets['Cases'] = new Sheet('Cases', [H,
@@ -154,4 +154,31 @@ t('منتهية بدون تاريخ نهاية: موقّف', !R.familyLogin('900
 setC('B1001', 'شغّال', '2026-12-05');
 t('مدّدتها ورجعت شغّالة: الدخول رجع بنفس كلمة السر', R.familyLogin('9000000001', 'abc123').ok);
 setC('B1001', 'شغّال', '2026-12-30');
+
+// رابط التسجيل (26/12)
+for (const k in cache) delete cache[k];
+const CH = sheets['Cases'].rows[0]; if (CH.indexOf('contractStatus') < 0) { CH.push('contractStatus'); sheets['Cases'].rows.slice(1).forEach(r => r[CH.length - 1] = '') }
+t('رابط للأهل بدون عقد موقّع مرفوض', /يوقّعوا العقد/.test(R.famAdmin('office', 'invite', { caseId: 'B1002', nid: '9000000002' }).error || ''));
+cs('B1002')[CH.indexOf('contractStatus')] = 'موقّع';
+const iv = R.famAdmin('office', 'invite', { caseId: 'B1002', nid: '9000000002' });
+t('رابط للأهل بيرجع كود طويل', iv.ok && iv.data.code.length >= 40);
+t('الرابط بيعرض اسم المريض وآخر 4 من الرقم بس', (d => d.name === 'مريض ب' && d.nid === '******0002')(R.familyInvite(iv.data.code).data));
+t('رابط غلط مرفوض', !R.familyInvite('x'.repeat(64)).ok && !R.familyInvite('').ok);
+t('رابط الأهل ما بيفتح كرابط طاقم', !R.staffInvite(iv.data.code).ok);
+t('كلمة سر سهلة مرفوضة', /أصعب/.test(R.familySetPw(iv.data.code, '123456').error || '') && /6/.test(R.familySetPw(iv.data.code, 'ab1').error || ''));
+const sp = R.familySetPw(iv.data.code, 'Zarqa2026');
+t('الأهل اختاروا كلمة السر ودخلوا فوراً', sp.ok && R.familyGet(sp.token).ok);
+t('الرابط بيشتغل مرة وحدة بس', !R.familySetPw(iv.data.code, 'Other2026').ok);
+t('بيدخلوا بعدين بكلمتهم', R.familyLogin('9000000002', 'Zarqa2026').ok);
+t('كلمة السر مش محفوظة نص', !JSON.stringify(sheets.FamilyAccess.rows).includes('Zarqa2026'));
+const iv2 = R.famAdmin('office', 'invite', { caseId: 'B1002', nid: '9000000002' }), iv3 = R.famAdmin('office', 'invite', { caseId: 'B1002', nid: '9000000002' });
+t('رابط جديد بيبطّل القديم', !R.familyInvite(iv2.data.code).ok && R.familyInvite(iv3.data.code).ok);
+props['INV_' + iv3.data.code] = JSON.stringify(Object.assign(JSON.parse(props['INV_' + iv3.data.code]), { exp: Date.now() - 1 }));
+t('رابط بعد 48 ساعة مرفوض', !R.familySetPw(iv3.data.code, 'Zarqa2027').ok);
+const sv = R.staffAdmin('office', 'invite', { staffId: 's2' });
+t('رابط للطاقم', sv.ok && sv.data.code.length >= 40 && R.staffInvite(sv.data.code).data.name === 'ليلى');
+t('رمز سهل مرفوض', /أصعب/.test(R.staffSetPin(sv.data.code, '111111').error || ''));
+const ss2 = R.staffSetPin(sv.data.code, '٥٨٢٩٣٤');
+t('الطاقم اختار رمزه (حتى بالأرقام العربية) ودخل', ss2.ok && R.staffGet(ss2.token).ok && R.staffLogin('0790000002', '582934').ok);
+t('رابط لشخص «مش شغّال معنا» مرفوض', !R.staffAdmin('office', 'invite', { staffId: 's3' }).ok);
 console.log(ok ? 'النتيجة: كله نجح' : 'في فشل'); process.exit(ok ? 0 : 1);
