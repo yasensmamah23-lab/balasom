@@ -787,8 +787,14 @@ const MSG = {
     const L = (l, v) => v ? `\n- ${l}: ${v}` : '';
     return `مرحبا ${s.name || ''} 🤍\nتفاصيل حالتك (رقم ${c.id}):` + L('المريض', [c.ptName, c.ptGender, c.ptAge ? c.ptAge + ' سنة' : ''].filter(Boolean).join('، ')) + L('التشخيص', c.ptDiagnosis) + L('الأمراض المزمنة', c.ptChronic) + L('الأدوية', c.ptMeds) + L('الحساسية', c.ptAllergy) + L('الحركة', c.ptMobility) + L('الأجهزة', c.ptDevices) +
       L('الشفت', c.serviceType === 'visit' ? 'زيارة ' + (c.visitProc || '') + ' بتاريخ ' + c.startDate : (c.shift === '24' ? 'مقيم 24 ساعة' : c.shift + ' ساعات') + ' من ' + c.startDate + ' لـ ' + (c.endDate || '')) +
-      L('العنوان', [c.ptArea, c.ptAddress].filter(Boolean).join(' — ')) + L('الموقع', c.ptLocation) + L('ملاحظات البيت', c.homeNotes) + L('للتواصل مع الأهل', [c.reqName, c.reqPhone].filter(Boolean).join(' ')) +
-      `\n\nالتقرير اليومي كل يوم من هالرابط (رقم الحالة واسمك معبّيين):\n${link}\n\nيعطيك العافية.`
+      L('العنوان', [c.ptArea, c.ptAddress].filter(Boolean).join(' — ')) + L('الموقع', c.ptLocation) + L('ملاحظات البيت', c.homeNotes) +
+      `\n\nالتقرير اليومي كل يوم من هالرابط (رقم الحالة واسمك معبّيين):\n${link}\n\nللتواصل مع الأهل أو لأي سؤال، احكي مع المكتب: 0789188998\nيعطيك العافية.`
+  },
+  // مختصرة (قرار 26/12): اللي عنده صفحة الطاقم ما بنبعتله تشخيص ولا أدوية على الواتساب، بيشوفهم جوّا صفحته
+  nurseShort: () => {
+    const { c } = CUR; const s = staffById(c.staffId);
+    const shift = c.serviceType === 'visit' ? 'زيارة ' + (c.visitProc || '') + ' بتاريخ ' + c.startDate : (c.shift === '24' ? 'مقيم 24 ساعة' : c.shift + (+c.shift > 10 ? ' ساعة' : ' ساعات')) + ' من ' + c.startDate + (c.endDate ? ' لـ ' + c.endDate : '');
+    return `مرحبا ${s.name || ''} 🤍\nتفاصيل حالتك (رقم ${c.id}):\n- المريض: ${[c.ptName, c.ptArea].filter(Boolean).join('، ')}\n- الدوام: ${shift}\n\nكل التفاصيل (الحالة الصحية، الأدوية، العنوان والموقع، ملاحظات الإدارة) والتقرير اليومي من صفحتك:\n${TQ_URL}\n\nلأي سؤال احكي مع المكتب: 0789188998\nيعطيك العافية.`
   },
   ahl: (nid, pw) => { const { c } = CUR; return `مرحبا ${c.reqName || ''} 🤍\nصار فيكم تتابعوا ${c.ptName || 'مريضكم'} من موبايلكم: التقارير اليومية، والدفعات، ومعلومات المريض.\n\nادخلوا من هون:\n${AHL_URL}\n- الرقم الوطني: ${nid}\n- كلمة السر: ${pw}\n\nاحفظوا هالرسالة عشان ترجعولها. ولأي سؤال احنا موجودين 24 ساعة: 0789188998\nبلسم الشفاء للتمريض المنزلي` },
   weekly: () => {
@@ -918,6 +924,12 @@ function famSetup(f) {
   });
 }
 /* ===== صفحة الطاقم: دخول المرافق/الممرض + ملاحظة الإدارة إله ===== */
+// تفاصيل الحالة للممرض: إذا عنده صفحة الطاقم مفعّلة بنبعت الرسالة المختصرة، وإلا الكاملة (بدون رقم الأهل)
+async function sendNurse(title) {
+  const s = staffById(CUR.c.staffId); let on = false;
+  try { const f = await tqCall('get', { staffId: CUR.c.staffId }); on = !!(f && f.hasPin && f.active !== 'لا') } catch (e) { }
+  waMsg(title, s.phone, on ? MSG.nurseShort() : MSG.nurse());
+}
 const TQ_URL = 'https://balsamalshifa.com/taqm';
 function tqCall(action, p) {
   return new Promise((res, rej) => {
@@ -1074,7 +1086,7 @@ function tabSum() {
     </div>
     <div class="btns" style="margin-top:14px"><button class="btn red sm" id="del">حذف الحالة</button></div>`;
   const ttl = { pay: 'تذكير دفعة', renew: 'عرض تجديد', care: 'اطمئنان', nurse: 'تفاصيل الحالة للممرض', weekly: 'ملخص أسبوعي للأهل (راجعه قبل ما تبعته)', fb: 'رابط التقييم للأهل' };
-  $('#tc').querySelectorAll('[data-m]').forEach(b => b.onclick = () => waMsg(ttl[b.dataset.m], b.dataset.m === 'nurse' ? s.phone : c.reqPhone, MSG[b.dataset.m]()));
+  $('#tc').querySelectorAll('[data-m]').forEach(b => b.onclick = () => b.dataset.m === 'nurse' ? sendNurse(ttl.nurse) : waMsg(ttl[b.dataset.m], c.reqPhone, MSG[b.dataset.m]()));
   if ($('#toStaff')) $('#toStaff').onclick = e => { e.preventDefault(); go('staffOne', c.staffId) };
   $('#waMore').onclick = () => { const l = $('#waList'); l.hidden = !l.hidden; $('#waMore').setAttribute('aria-expanded', !l.hidden); $('#waMore').textContent = '💬 رسالة واتساب ' + (l.hidden ? '▾' : '▴') };
   if ($('#sumDaily')) $('#sumDaily').onclick = () => quickDaily(c.id, $('#sumDaily'));
@@ -1152,7 +1164,7 @@ function tabTeam() {
     <div class="card">${CUR.leaves.length ? CUR.leaves.map(l => `<div class="item"><div class="grow"><b>${esc(l.date)}</b> <span class="mut">البديل: ${esc(nm(l.subStaffId))} — أجرته ${fmt(l.subPay)}${n(l.familyCharge) ? ' — على الأهل ' + fmt(l.familyCharge) : ''}</span>${l.note ? `<div class="mut">${esc(l.note)}</div>` : ''}</div><button class="btn red sm" data-xl="${esc(l.id)}">✕</button></div>`).join('') : '<div class="mut">ما في</div>'}</div>
     <h3>سجل الاستبدال</h3>
     <div class="card">${CUR.replacements.length ? CUR.replacements.map(r => `<div class="item"><div class="grow"><b>${esc(r.date)}</b> <span class="mut">${esc(nm(r.fromStaffId))} ← ${esc(nm(r.toStaffId))}</span><div class="mut">${esc(r.reason || '')}</div></div></div>`).join('') : '<div class="mut">ما صار استبدال. لتغيير المسؤول: تعديل الحالة.</div>'}</div>`;
-  if ($('#nw')) $('#nw').onclick = () => waMsg('تفاصيل الحالة للممرض', s.phone, MSG.nurse());
+  if ($('#nw')) $('#nw').onclick = () => sendNurse('تفاصيل الحالة للممرض');
   $('#rec').onclick = () => go('apps', (c.serviceType === 'companion' ? 'companion' : 'nurse') + '|' + (c.ptArea || ''));
   const staffOpts = (sel) => '<option value="">—</option>' + CUR.staff.filter(x => x.active !== 'لا').map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)} (${esc(x.type)})</option>`).join('');
   $('#addo').onclick = () => modal(`<h3>دفعة للطاقم</h3><label>لمين</label><select id="os">${staffOpts(c.staffId)}</select>
@@ -1185,7 +1197,7 @@ function tabRep() {
       <dl class="kv" style="margin-top:6px">${Object.keys(r).filter(k => !skip[k] && r[k] && k !== 'التقييم العام').map(k => `<dt>${esc(k)}</dt><dd>${esc(r[k])}</dd>`).join('')}</dl>
       ${r['الإقرار'] ? '<div class="mut" style="margin-top:4px">✍️ موقّع: الإقرار مأشّر</div>' : ''}
       <button class="btn wa sm" style="margin-top:8px" data-day="${i}">${wasSent(c, r) ? 'انفتح بالواتساب ✓ ابعته مرة ثانية' : 'ابعته للأهل'}</button></div>` }).join('') : '<div class="card empty">ما وصل تقارير لسا. ابعت للممرض رابط التقرير.</div>'}`;
-  $('#nw').onclick = () => waMsg('تفاصيل الحالة + رابط التقرير', staffById(c.staffId).phone, MSG.nurse());
+  $('#nw').onclick = () => sendNurse('تفاصيل الحالة + رابط التقرير');
   $('#tc').querySelectorAll('[data-day]').forEach(b => b.onclick = () => sendDaily(CUR.reports[+b.dataset.day], () => { b.textContent = 'انفتح بالواتساب ✓ ابعته مرة ثانية' }));
   $('#ww').onclick = () => waMsg('ملخص أسبوعي للأهل (راجعه قبل ما تبعته)', c.reqPhone, MSG.weekly());
 }
