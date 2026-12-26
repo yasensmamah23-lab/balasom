@@ -879,11 +879,23 @@ async function famBox() {
   box.innerHTML = `<div class="row"><b class="grow">🔑 صفحة الأهل</b>${on ? '<span class="pill green">مفعّلة</span>' : f ? '<span class="pill gold">موقّفة</span>' : ''}</div>
     <div class="mut" style="margin:6px 0 10px">${on ? 'الأهل بيدخلوا بالرقم الوطني <b dir="ltr">' + esc(f.nid) + '</b> وكلمة السر اللي انبعتتلهم. إذا نسيوها، اعمل كلمة سر جديدة وابعتها.' : 'الأهل بيشوفوا التقارير اليومية والدفعات ومعلومات المريض من موبايلهم.'}${closed ? '<br>⚠️ الحالة «' + esc(c.status) + '»: الأهل ما بيقدروا يدخلوا لحد ما تصير مؤكدة أو شغّالة.' : ''}</div>
     ${on ? '<div class="btns"><button class="btn wa sm" id="famNew">كلمة سر جديدة وابعتها</button><button class="btn red sm" id="famOff">وقّف الدخول</button></div>' : '<button class="btn gold full" id="famNew">فعّل صفحة الأهل وابعتلهم الدخول</button>'}`;
+  // قانون حماية البيانات (قرار ياسين 26/12): صفحة الأهل ما بتتفعّل إلا بعد ما الأهل يوقّعوا العقد اللي فيه بند الموافقة
+  if (!on && c.contractStatus !== 'موقّع') {
+    box.querySelector('#famNew').outerHTML = '<div class="alert gold" style="cursor:default;display:block">🖊 قبل ما تفعّل صفحة الأهل: لازم الأهل يوقّعوا العقد (فيه بند الموافقة على حفظ المعلومات الصحية ومشاركتها).<div class="btns" style="margin-top:10px"><button class="btn gold" id="famSign">✓ الأهل وقّعوا العقد</button></div></div>';
+    box.querySelector('#famSign').onclick = async () => {
+      if (!confirm('أكيد الأهل وقّعوا عقد الخدمة اللي فيه بند الموافقة على المعلومات الصحية؟')) return;
+      const inst = (CUR.installments || []).filter(i => i.id).map(i => ({ dueDate: i.dueDate, amount: i.amount }));
+      const data = Object.assign({}, c, { contractStatus: 'موقّع', notes: (c.notes ? c.notes + '\n' : '') + '🖊 العقد موقّع وفيه بند الموافقة (' + today() + ')' });
+      await act(() => call('saveCase', { c: data, installments: inst }), 'انسجّل إنه العقد موقّع ✅'); reload();
+    };
+    return;
+  }
   box.querySelector('#famNew').onclick = () => famSetup(f);
   if (on) box.querySelector('#famOff').onclick = async () => { if (!confirm('أكيد بدك توقّف دخول الأهل؟ بيطلعوا من الصفحة فوراً.')) return; await act(() => famCall('off', { caseId: id }), 'انوقّف الدخول'); if (CUR.c.id === id) famBox() };
 }
 function famSetup(f) {
   const { c } = CUR, id = c.id; let pw = famPw();
+  if (!(f && f.hasPw && f.active !== 'لا') && c.contractStatus !== 'موقّع') return toast('لازم العقد يكون موقّع أول');
   modal(`<h3>🔑 دخول الأهل — ${esc(c.ptName || '')}</h3>
     <label>الرقم الوطني للمريض (10 أرقام)</label><input id="fnid" inputmode="numeric" maxlength="14" dir="ltr" value="${esc((f && f.nid) || '')}">
     <label>كلمة السر للأهل (انعملت لحالها)</label><div class="row" style="gap:8px;align-items:center"><b id="fpw" dir="ltr" class="grow" style="font-size:26px;letter-spacing:5px;color:var(--navy)">${pw}</b><button class="btn ghost sm" id="fre">غيّرها ↻</button></div>
