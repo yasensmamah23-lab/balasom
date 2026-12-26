@@ -80,10 +80,10 @@ function showLogin(msg) {
   $('#app').innerHTML = `<img class="logo" src="/assets/logo-full.png" alt="بلسم الشفاء">
   <div class="card"><h3>أهلاً فيكم 🤍</h3><div class="mut">من هون بتتابعوا حالة مريضكم: التقارير اليومية والدفعات.</div>
     <label for="nid">الرقم الوطني للمريض</label><input id="nid" inputmode="numeric" autocomplete="username" maxlength="10" dir="ltr">
-    <label for="pw">كلمة السر (وصلتكم من المركز على الواتساب)</label><div class="pwr"><input id="pw" type="password" inputmode="numeric" autocomplete="current-password" dir="ltr"><button type="button" id="eye" aria-label="فرجيني كلمة السر">👁</button></div>
+    <label for="pw">كلمة السر</label><div class="pwr"><input id="pw" type="password" autocomplete="current-password" dir="ltr"><button type="button" id="eye" aria-label="فرجيني كلمة السر">👁</button></div>
     <button class="btn" id="go">دخول</button>
     ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
-    <div class="mut" style="margin-top:12px">نسيتوا كلمة السر؟ احكوا مع المركز على الواتساب.</div></div>
+    <div class="mut" style="margin-top:12px">نسيتوا كلمة السر؟ احكوا مع المركز على الواتساب، وبنبعتلكم رابط تختاروا فيه كلمة سر جديدة.</div></div>
     <div class="mut" style="text-align:center">🔒 معلومات مريضكم بتشوفوها إنتو بس. <a href="/privacy.html">سياسة الخصوصية</a></div>`;
   const go = async () => {
     const nid = digits($('#nid').value).replace(/\D/g, ''), pw = digits($('#pw').value).trim();
@@ -95,6 +95,33 @@ function showLogin(msg) {
   };
   $('#eye').onclick = () => { const p = $('#pw'); p.type = p.type === 'password' ? 'text' : 'password' };
   $('#go').onclick = go; $('#pw').onkeydown = e => { if (e.key === 'Enter') go() };
+}
+
+// رابط التسجيل (26/12): الأهل بيختاروا كلمة السر بنفسهم
+async function showSetup(code, msg) {
+  D = null; $('#out').style.display = 'none';
+  $('#app').innerHTML = '<div class="center"><span class="spin"></span></div>';
+  const r = await server('familyInvite', code);
+  if (!r || !r.ok) return showLogin((r && r.error) || 'الرابط خلص أو مش صحيح. اطلبوا رابط جديد من المركز.');
+  $('#app').innerHTML = `<img class="logo" src="/assets/logo-full.png" alt="بلسم الشفاء">
+  <div class="card"><h3>أهلاً فيكم 🤍</h3><div class="mut">هاي صفحة متابعة ${esc(r.data.name || 'مريضكم')}. اختاروا كلمة سر، وبعدها بتدخلوا بالرقم الوطني للمريض (اللي آخره <span dir="ltr">${esc(String(r.data.nid).slice(-4))}</span>) وكلمة السر هاي.</div>
+    <label for="p1">كلمة السر (6 أحرف أو أرقام على الأقل)</label><div class="pwr"><input id="p1" type="password" autocomplete="new-password" dir="ltr"><button type="button" id="eye" aria-label="فرجيني كلمة السر">👁</button></div>
+    <label for="p2">اكتبوها مرة ثانية</label><input id="p2" type="password" autocomplete="new-password" dir="ltr">
+    <button class="btn" id="go">احفظ وادخل</button>
+    ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
+    <div class="mut" style="margin-top:12px">احفظوا كلمة السر عندكم. الرابط هاد بيشتغل مرة وحدة بس.</div></div>
+    <div class="mut" style="text-align:center">🔒 معلومات مريضكم بتشوفوها إنتو بس. <a href="/privacy.html">سياسة الخصوصية</a></div>`;
+  $('#eye').onclick = () => { ['#p1', '#p2'].forEach(k => { const p = $(k); p.type = p.type === 'password' ? 'text' : 'password' }) };
+  const go = async () => {
+    const a = digits($('#p1').value).trim(), b = digits($('#p2').value).trim();
+    if (a.length < 6) return showSetup(code, 'كلمة السر لازم تكون 6 أحرف أو أرقام على الأقل');
+    if (a !== b) return showSetup(code, 'الكلمتين مش زي بعض، اكتبوها مرة ثانية');
+    $('#go').disabled = true; $('#go').innerHTML = '<span class="spin"></span>';
+    const x = await server('familySetPw', code, a);
+    if (x && x.ok) { tok.set(x.token); try { history.replaceState(null, '', location.pathname) } catch (e) { } load() }
+    else showSetup(code, (x && x.error) || 'صار خلل، جرّبوا كمان مرة');
+  };
+  $('#go').onclick = go; $('#p2').onkeydown = e => { if (e.key === 'Enter') go() };
 }
 
 async function load() {
@@ -131,7 +158,8 @@ function show() {
   }
 }
 $('#out').onclick = () => { const t = tok.get(); tok.set(null); if (t) server('familyLogout', t); showLogin() };
-load();
+const INV = new URLSearchParams(location.search).get('inv');
+if (INV) showSetup(INV); else load();
 </script>
 </body>
 </html>
