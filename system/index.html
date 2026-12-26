@@ -955,11 +955,76 @@ async function tqNoteBox() {
     m.querySelector('#tqNs').onclick = async () => { const b = m.querySelector('#tqNs'); b.disabled = true; try { await act(() => tqCall('noteSet', { caseId: id, note: m.querySelector('#tqNt').value }), 'انحفظت ✅'); close(); if (CUR.c.id === id) tqNoteBox() } catch (e) { b.disabled = false } };
   });
 }
+/* ===== تمديد الباقة وانتهاؤها (قرار ياسين 26/12) =====
+   التمديد بنفس الحالة: الأيام بتزيد (فتاريخ الانتهاء بيتمدّد لحاله)، والمبلغ بينضاف للإجمالي كدفعة مستحقة، وأجرة الطاقم بتزيد.
+   الانتهاء ما بيصير لحاله: قبل 3 أيام تنبيه، ولما يخلص التاريخ ياسين بيختار تمديد أو إنهاء. */
+const dDiff = (a, b) => { const P = x => { const p = String(x).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) }; return Math.round((P(a) - P(b)) / 86400000) };
+function extBox() {
+  const { c } = CUR, box = $('#extBox'); if (!box) return;
+  if (c.serviceType === 'visit' || !c.endDate || !c.startDate || ['مؤكد', 'شغّال', 'منتهي'].indexOf(c.status) < 0) { box.innerHTML = ''; return }
+  const left = dDiff(c.endDate, today()), ended = c.status === 'منتهي';
+  let cls = '', msg, btns = '<button class="btn gold" id="extGo">🔁 تمديد</button>';
+  if (ended) msg = `الحالة منتهية (آخر يوم ${esc(dayName(c.endDate))}). إذا رجعوا، مدّدها من هون بنفس الملف.`;
+  else if (left < 0) { cls = 'red'; msg = `<b>باقة ${esc(c.ptName || '')} خلصت ${esc(dayName(c.endDate))}.</b> بدك تمدّد ولا تنهيها؟`; btns += '<button class="btn ghost" id="extEnd">✓ أنهي الحالة</button><button class="btn wa" id="extWa">💬 رسالة تجديد</button>' }
+  else if (left <= 3) { cls = 'gold'; msg = `<b>الباقة بتخلص ${left === 0 ? 'اليوم' : left === 1 ? 'بكرا' : 'بعد ' + left + ' أيام'}</b> (${esc(dayName(c.endDate))}).`; btns += '<button class="btn wa" id="extWa">💬 رسالة تجديد</button>' }
+  else { box.innerHTML = `<div class="card"><div class="row" style="align-items:center"><span class="grow">🔁 الباقة لحد <b>${esc(dayName(c.endDate))}</b> <span class="mut">(${left} يوم)</span></span><button class="btn ghost sm" id="extGo">تمديد</button></div></div>`; $('#extGo').onclick = extForm; return }
+  box.innerHTML = `<div class="alert ${cls}" style="cursor:default;display:block"><div>${msg}</div><div class="btns" style="margin-top:10px">${btns}</div></div>`;
+  $('#extGo').onclick = extForm;
+  if ($('#extWa')) $('#extWa').onclick = () => waMsg('عرض تجديد', c.reqPhone, MSG.renew());
+  if ($('#extEnd')) $('#extEnd').onclick = async () => { if (!confirm('أكيد بدك تنهي حالة ' + (c.ptName || '') + '؟\nالمرافق بيطلع من صفحتها، وبتقدر تمدّدها بعدين إذا رجعوا.')) return; await act(() => call('setStatus', { id: c.id, status: 'منتهي' }), 'انتهت الحالة ✅'); reload() };
+}
+function extForm() {
+  const { c } = CUR, st = S.boot.settings, type = c.serviceType, shift = String(c.shift || '24');
+  const from = c.status === 'منتهي' || c.endDate < today() ? addDays(c.endDate, 1) : addDays(c.endDate, 1);
+  modal(`<h3>🔁 تمديد باقة ${esc(c.ptName || '')}</h3>
+    <div class="mut">نفس المعلومات ونفس ${esc((staffById(c.staffId) || {}).name || 'المرافق')}. التمديد بيبلّش ${esc(dayName(from))}.</div>
+    <div class="chips" id="extQ" style="margin-top:10px"><button class="chip" data-d="7">أسبوع</button><button class="chip on" data-d="30">شهر</button><button class="chip" data-d="">عدد أيام</button></div>
+    <label>عدد الأيام</label><input id="extD" type="number" inputmode="numeric" min="1" value="30">
+    <div class="mut" id="extL" style="margin-top:6px"></div>
+    <div class="g2"><div><label>تكلفة التمديد للأهل (د.أ)</label><input id="extP" type="number" inputmode="decimal"></div><div><label>زيادة أجرة الطاقم</label><input id="extS" type="number" inputmode="decimal"></div></div>
+    <label>موعد دفعة التمديد</label><input id="extDue" type="date" value="${esc(from)}">
+    <div id="extErr"></div>
+    <button class="btn gold full" style="margin-top:14px" id="extSave">حفظ التمديد</button>`, (m, close) => {
+    const q = x => m.querySelector(x);
+    const calc = () => {
+      const d = Math.max(0, Math.round(n(q('#extD').value)));
+      const r = calcPrice(st.prices, type, shift, d), w = calcPrice(st.pay, type, shift, d);
+      q('#extP').value = r.price || ''; q('#extS').value = w.price || '';
+      q('#extL').textContent = d ? `من ${dayName(from)} لـ ${dayName(addDays(from, d - 1))}${r.label ? ' — ' + r.label : ''}${r.hint ? ' — ' + r.hint : ''}` : '';
+    };
+    q('#extQ').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { q('#extQ').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); if (b.dataset.d) q('#extD').value = b.dataset.d; else { q('#extD').value = ''; q('#extD').focus() } calc() });
+    q('#extD').oninput = calc; calc();
+    q('#extSave').onclick = async () => {
+      const err = t => { q('#extErr').innerHTML = '<div class="alert red" style="cursor:default;margin-top:10px">' + esc(t) + '</div>' };
+      const d = Math.round(n(q('#extD').value)), price = n(q('#extP').value), add = n(q('#extS').value), due = q('#extDue').value;
+      if (!(d >= 1)) return err('اكتب عدد الأيام');
+      if (!(price > 0) && !confirm('ما كتبت تكلفة للتمديد. نكمّل بدون مبلغ؟')) return;
+      if (price < 0 || add < 0) return err('المبلغ غلط');
+      const end = addDays(from, d - 1), r = calcPrice(st.prices, type, shift, d);
+      const data = Object.assign({}, c);
+      data.days = String(dDiff(end, c.startDate) + 1);
+      data.basePrice = String(n(c.basePrice) + price);
+      data.total = Math.max(0, n(data.basePrice) - n(c.discount));
+      data.staffPay = String(n(c.staffPay) + add);
+      data.pkgLabel = (c.pkgLabel ? c.pkgLabel + ' + ' : '') + 'تمديد ' + (r.label || d + ' يوم');
+      data.notes = (c.notes ? c.notes + '\n' : '') + '🔁 تمديد ' + (r.label || d + ' يوم') + ' من ' + from + ' لـ ' + end + (price ? ' بـ ' + fmt(price) + ' د.أ' : '') + ' (' + today() + ')';
+      const inst = (CUR.installments || []).filter(i => i.id).map(i => ({ dueDate: i.dueDate, amount: i.amount }));
+      if (price > 0) inst.push({ dueDate: due || from, amount: price });
+      const b = q('#extSave'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+      try {
+        await call('saveCase', { c: data, installments: inst });
+        if (c.status === 'منتهي') await call('setStatus', { id: c.id, status: 'شغّال' });
+        close(); toast('انمدّدت لحد ' + dayName(end) + ' ✅'); reload();
+      } catch (e) { b.disabled = false; b.textContent = 'حفظ التمديد'; err(errTxt(e)) }
+    };
+  });
+}
 function tabSum() {
   const { c, fin } = CUR; const s = staffById(c.staffId);
   const daily = /شغ/.test(c.status || '') && c.serviceType !== 'visit';
   $('#tc').innerHTML = `
     ${daily || fin.total > 0 ? `<div class="btns sact">${daily ? '<button class="btn wa" id="sumDaily">📋 تقرير اليوم</button>' : ''}${fin.total > 0 ? '<button class="btn gold" id="toPay">+ سجّل دفعة استلمناها</button>' : ''}</div>` : ''}
+    <div id="extBox"></div>
     <div class="card"><div class="fin">
       <div><span>الإجمالي</span><b>${fmt(fin.total)}</b></div><div><span>المدفوع</span><b style="color:var(--green)">${fmt(fin.paid)}</b></div>
       <div><span>الضايل</span><b style="color:${fin.remaining > 0 ? 'var(--red)' : 'var(--green)'}">${fmt(Math.max(0, fin.remaining))}</b></div>
@@ -1001,6 +1066,7 @@ function tabSum() {
   $('#del').onclick = async () => { if (!confirm('أكيد بدك تحذف الحالة وكل دفعاتها؟ ما في رجوع.')) return; await act(() => call('deleteCase', { id: c.id }), 'انحذفت'); up('cases') };
   famBox();
   tqNoteBox();
+  extBox();
 }
 
 function tabPt() {
