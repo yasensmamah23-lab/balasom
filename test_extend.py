@@ -77,6 +77,29 @@ async def go():
     ok('3 أيام بالأسبوع' in c['pkgLabel'] and '6 أيام دوام' in c['notes'],'الباقة والملاحظة فيهم 3 أيام بالأسبوع: '+c['pkgLabel'])
     ok(P['installments'][-1]['amount']==150,'دفعة التمديد 150')
     ok('أيام الدوام: السبت، الاثنين، الأربعاء' in c['notes'],'الملاحظة فيها أيام الدوام: '+c['notes'].split(chr(10))[-1])
+    # التقويم: تواريخ محددة مش ورا بعض
+    x=await b.new_context(viewport={"width":390,"height":844},device_scale_factor=1.3,locale='ar');g6=await x.new_page()
+    setc(2);M=mk().replace("api(t,a,p){","api(t,a,p){(window.__P=window.__P||[]).push([a,p]);");g6.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
+    await g6.add_init_script(M);await g6.goto(PAGE);await g6.wait_for_timeout(600);await g6.evaluate("S.caseTab='sum';go('case','B-1')");await g6.wait_for_selector('#extGo')
+    await g6.click('#extGo');await g6.wait_for_selector('#extSave');await g6.click('#extW [data-w="cal"]')
+    ok(await g6.is_visible('#extCal') and not await g6.is_visible('#extFrom') and not await g6.is_visible('#extQ'),'التقويم بيطلع، والمدة وتاريخ البداية بيختفوا')
+    END=datetime.date.fromisoformat(C['B-1']['c']['endDate'])
+    ok(await g6.is_disabled(f'[data-dt="{iso(END)}"]') if await g6.query_selector(f'[data-dt="{iso(END)}"]') else True,'أيام الباقة القديمة مقفولة')
+    PK=[END+datetime.timedelta(days=k) for k in (2,6,7,15)]
+    for d in PK:
+      while not await g6.query_selector(f'[data-dt="{iso(d)}"]'): await g6.click('#calN')
+      await g6.click(f'[data-dt="{iso(d)}"]')
+    await g6.click(f'[data-dt="{iso(PK[-1])}"]');await g6.click(f'[data-dt="{iso(PK[-1])}"]')  # شيل ورجّع
+    ok(await g6.input_value('#extP')=='100' and await g6.input_value('#extS')=='60','4 أيام من التقويم: 4×25=100 و4×15=60')
+    t=await g6.inner_text('#extL');ok('4 أيام دوام من التقويم' in t,'الملخص: '+t.replace(chr(10),' | '));ok(await g6.input_value('#extDue')==iso(PK[0]),'موعد الدفعة أول يوم مختار')
+    await g6.evaluate("document.querySelector('.modal-bg .modal,.modal-bg>div').scrollTop=0") if False else None
+    await g6.screenshot(path='e5.png',full_page=False)
+    await g6.click('#extSave');await g6.wait_for_timeout(700)
+    P=await g6.evaluate("__P.filter(x=>x[0]==='saveCase').map(x=>x[1])[0]");c=P['c'];st=datetime.date.fromisoformat(C['B-1']['c']['startDate'])
+    ok(c['days']==str((PK[-1]-st).days+1),'التاريخ لحد آخر يوم مختار: '+c['days'])
+    ok('التواريخ: '+'، '.join(iso(d) for d in PK) in c['notes'] and c['basePrice']=='575','الملاحظة فيها التواريخ والإجمالي 475+100')
+    await g6.evaluate("CUR.c.notes="+json.dumps(c['notes']))
+    ok(await g6.evaluate(f"offDay(CUR.c,'{iso(PK[0]+datetime.timedelta(days=1))}')") and not await g6.evaluate(f"offDay(CUR.c,'{iso(PK[1])}')"),'يوم مش مختار = عطلة، يوم مختار = دوام')
     # الرئيسية: يوم عطلة ما بيذكّر الطاقم
     WDN=['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'];tdn=WDN[TD.weekday()];other=[d for d in WDN if d!=tdn][:2]
     for off in (True,False):
