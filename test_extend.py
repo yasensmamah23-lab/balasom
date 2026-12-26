@@ -60,19 +60,33 @@ async def go():
     x=await b.new_context(viewport={"width":390,"height":844},device_scale_factor=1.3,locale='ar');g4=await x.new_page()
     setc(2);M=mk().replace("api(t,a,p){","api(t,a,p){(window.__P=window.__P||[]).push([a,p]);");g4.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
     await g4.add_init_script(M);await g4.goto(PAGE);await g4.wait_for_timeout(600);await g4.evaluate("S.caseTab='sum';go('case','B-1')");await g4.wait_for_selector('#extGo')
-    await g4.click('#extGo');await g4.wait_for_selector('#extSave');await g4.click('#extW [data-w="3"]');await g4.click('#extQ [data-d="14"]');await g4.wait_for_timeout(150)
+    await g4.click('#extGo');await g4.wait_for_selector('#extSave');DAYS=lambda: [g4.click(f'#extW [data-w="{k}"]') for k in (6,1,3)]
+    for f in DAYS(): await f
+    await g4.click('#extQ [data-d="14"]');await g4.wait_for_timeout(150)
     ok(await g4.input_value('#extP')=='150' and await g4.input_value('#extS')=='90','3 أيام × أسبوعين = 6 أيام: 6×25=150 للأهل و6×15=90 للطاقم')
     t=await g4.inner_text('#extL');ok('3 أيام بالأسبوع' in t and '6 أيام دوام' in t,'الملخص بيشرح الحسبة: '+t.replace('\n',' | '));await g4.screenshot(path='e4.png')
     await g4.fill('#extP','200');await g4.click('#extQ [data-d="14"]') if False else None
     ok(await g4.input_value('#extP')=='200' and 'رجّع سعر الجدول' in await g4.inner_text('#extMan'),'مبلغ بالإيد بيضل، وبيبيّن سعر الجدول جنبه')
     await g4.click('#extRst');ok(await g4.input_value('#extP')=='150','«رجّع سعر الجدول» بترجّع 150')
     await g4.click('#extQ [data-d=""]');await g4.fill('#extD','3');ok(await g4.input_value('#extP')=='225','غير هيك: 3 أسابيع × 3 أيام = 9 × 25 = 225')
-    await g4.click('#extW [data-w="7"]');ok(await g4.input_value('#extD')=='21','رجوع لكل يوم: 3 أسابيع صارت 21 يوم')
-    await g4.click('#extW [data-w="3"]');await g4.click('#extQ [data-d="14"]');await g4.click('#extSave');await g4.wait_for_timeout(700)
+    await g4.click('#extW [data-w="all"]');ok(await g4.input_value('#extD')=='21','رجوع لكل يوم: 3 أسابيع صارت 21 يوم')
+    for f in DAYS(): await f
+    await g4.click('#extQ [data-d="14"]');await g4.click('#extSave');await g4.wait_for_timeout(700)
     P=await g4.evaluate("__P.filter(x=>x[0]==='saveCase').map(x=>x[1])[0]");c=P['c']
     ok(c['days']==str(28+14),'التاريخ تمدّد أسبوعين: '+c['days']);ok(c['basePrice']=='625' and c['staffPay']=='465','الإجمالي 475+150 والأجرة 375+90')
     ok('3 أيام بالأسبوع' in c['pkgLabel'] and '6 أيام دوام' in c['notes'],'الباقة والملاحظة فيهم 3 أيام بالأسبوع: '+c['pkgLabel'])
     ok(P['installments'][-1]['amount']==150,'دفعة التمديد 150')
+    ok('أيام الدوام: السبت، الاثنين، الأربعاء' in c['notes'],'الملاحظة فيها أيام الدوام: '+c['notes'].split(chr(10))[-1])
+    # الرئيسية: يوم عطلة ما بيذكّر الطاقم
+    WDN=['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'];tdn=WDN[TD.weekday()];other=[d for d in WDN if d!=tdn][:2]
+    for off in (True,False):
+      days=other if off else [tdn]
+      C['B-1']['c']['notes']='🔁 تمديد أسبوعين من '+iso(TD-datetime.timedelta(days=3))+' لـ '+iso(TD+datetime.timedelta(days=10))+' — أيام الدوام: '+'، '.join(days)+' (x)'
+      C['B-1']['reports']=[];M=mk();x=await b.new_context(viewport={"width":390,"height":844},locale='ar');g5=await x.new_page()
+      await g5.add_init_script(M);await g5.goto(PAGE);await g5.wait_for_timeout(700);await g5.click('[data-q="B-1"]');await g5.wait_for_timeout(500)
+      body=await g5.inner_text('body')
+      if off: ok('مش يوم دوام' in body and not await g5.query_selector('#wt'),'يوم عطلة: «اليوم مش يوم دوام» بدل تذكير الطاقم')
+      else: ok(await g5.query_selector('#wt') is not None,'يوم دوام: بيفتح تذكير الطاقم زي قبل')
     # خلصت وما تمدّدت
     g,E=await page(-2);t=await g.inner_text('#extBox');ok('خلصت' in t and 'أنهي الحالة' in t and 'رسالة تجديد' in t,'خلص التاريخ: «بدك تمدّد ولا تنهيها؟» بثلاث أزرار');await g.screenshot(path='e3.png')
     await g.evaluate("window.google.script.run.api=((o)=>function(t,a,p){(window.__P=window.__P||[]).push([a,p]);return o.call(this,t,a,p)})(window.google.script.run.api)")
