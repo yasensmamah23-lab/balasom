@@ -136,4 +136,22 @@ const lr = sheets['تقارير الممرضين'].rows[sheets['تقارير ا�
 t('نص بيبلّش بـ = بينحفظ كنص مش معادلة', lr[6].charCodeAt(0) === 0x200B && lr[6].slice(1) === '=HYPERLINK("x")');
 for (let i = 0; i < 5; i++) R.staffChangePin(Lr.token, '000000', '864209');
 t('تغيير الرمز: بعد 5 غلط بيوقف', /كثير/.test(R.staffChangePin(Lr.token, '246813', '864209').error || ''));
+
+// وقف دخول الأهل لحاله بعد نهاية الحالة (قرار 26/12)، اليوم بالفحص 2026-12-20
+for (const k in cache) delete cache[k];
+const CS = sheets['Cases'], cs = (id) => CS.rows.find(r => r[0] === id), H2 = CS.rows[0];
+const setC = (id, st, end) => { const r = cs(id); r[H2.indexOf('status')] = st; r[H2.indexOf('endDate')] = end };
+setC('B1001', 'منتهي', '2026-12-10');
+const fL = R.familyLogin('9000000001', 'abc123');
+t('منتهية من 10 أيام: الأهل لسا بيدخلوا', fL.ok && R.familyGet(fL.token).ok);
+t('النظام بيعرف لوين الدخول مفتوح', (d => d.open && d.until === '2026-12-24')(R.famAdmin('office', 'get', { caseId: 'B1001' }).data));
+setC('B1001', 'منتهي', '2026-12-05');
+t('منتهية من 15 يوم: الصفحة المفتوحة بتسكّر', R.familyGet(fL.token).auth);
+t('منتهية من 15 يوم: الدخول من جديد مرفوض', !R.familyLogin('9000000001', 'abc123').ok);
+t('النظام بيبيّن إنه وقف لحاله', R.famAdmin('office', 'get', { caseId: 'B1001' }).data.open === false);
+setC('B1001', 'منتهي', '');
+t('منتهية بدون تاريخ نهاية: موقّف', !R.familyLogin('9000000001', 'abc123').ok);
+setC('B1001', 'شغّال', '2026-12-05');
+t('مدّدتها ورجعت شغّالة: الدخول رجع بنفس كلمة السر', R.familyLogin('9000000001', 'abc123').ok);
+setC('B1001', 'شغّال', '2026-12-30');
 console.log(ok ? 'النتيجة: كله نجح' : 'في فشل'); process.exit(ok ? 0 : 1);

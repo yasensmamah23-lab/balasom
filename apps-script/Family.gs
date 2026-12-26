@@ -12,6 +12,23 @@ const FAM_LOCK_MIN = 15;         // مدة التوقيف بالدقايق
 const FAM_REPORT_FIELDS = ['الحرارة (°C)', 'الضغط (مثال 120/80)', 'النبض', 'التنفس', 'نسبة الأكسجين %', 'السكر', 'مستوى الألم',
   'الوعي', 'الأكل والشرب', 'الإخراج', 'الجلد ومناطق الضغط', 'الحركة والتقليب', 'الأدوية اللي انعطت', 'التقييم العام', 'ملاحظات'];
 const FAM_NO_STATUS = ['استفسار', 'ملغي'];   // بهدول الأهل ما بيدخلوا
+const FAM_GRACE_DAYS = 14;       // بعد نهاية الحالة، الأهل بيضلّوا يشوفوا آخر التقارير والحساب 14 يوم وبعدها الدخول بيوقف لحاله
+
+// هل الأهل بيقدروا يدخلوا على هالحالة اليوم؟ (قرار 26/12: الدخول بيوقف لحاله بعد نهاية الحالة)
+// الحالة «منتهي» وفات على آخر يوم فيها أكثر من 14 يوم ← بيوقف. إذا مدّدتها ورجعت شغّالة ← بيرجع لحاله بنفس كلمة السر.
+function famOpen_(c) {
+  if (!c || FAM_NO_STATUS.indexOf(c.status) >= 0) return false;
+  if (c.status !== 'منتهي') return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(c.endDate || ''))) return false;
+  const d = new Date(c.endDate + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + FAM_GRACE_DAYS);
+  return today_() <= d.toISOString().slice(0, 10);
+}
+// آخر يوم بيقدر الأهل يدخلوا فيه (للحالة المنتهية بس)
+function famUntil_(c) {
+  if (!c || c.status !== 'منتهي' || !/^\d{4}-\d{2}-\d{2}$/.test(String(c.endDate || ''))) return '';
+  const d = new Date(c.endDate + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + FAM_GRACE_DAYS);
+  return d.toISOString().slice(0, 10);
+}
 
 function famSheet_() {
   const ss = ss_();
@@ -42,7 +59,7 @@ function familyLogin(nid, pw) {
   if (tAll >= FAM_MAX_ALL) Utilities.sleep(2000);   // ضغط عام: بنبطّئ بس، ما بنسكّر على كل الأهل (مراجعة 26/12)
   const cases = readAll_('Cases');
   const hit = famRows_().filter(r => r.nid === nid && r.active !== 'لا' && r.hash)
-    .filter(r => cases.some(c => c.id === r.caseId && FAM_NO_STATUS.indexOf(c.status) < 0))
+    .filter(r => cases.some(c => c.id === r.caseId && famOpen_(c)))
     .find(r => hash_(r.salt, pw) === r.hash);
   if (!hit) {
     lockBump_(cache, [kN, kAll], FAM_LOCK_MIN * 60);
@@ -95,7 +112,7 @@ function familyGet(token) {
   try {
     const st = settings_();
     const c = readAll_('Cases').find(x => x.id === s.c);
-    if (!c || FAM_NO_STATUS.indexOf(c.status) >= 0) return { ok: false, auth: true, error: 'الدخول مش متاح هلأ، احكوا مع المركز' };
+    if (!famOpen_(c)) return { ok: false, auth: true, error: 'الدخول مش متاح هلأ، احكوا مع المركز' };
     const mine = name => readAll_(name).filter(x => x.caseId === c.id);
     const pays = mine('Payments');
     const fin = caseFinance_(c, mine('Installments'), pays, mine('Leaves'), []);
@@ -133,7 +150,8 @@ function famAdmin(token, action, p) {
     const caseId = String(p.caseId || '');
     if (action === 'get') {
       const r = famRows_().find(x => x.caseId === caseId);
-      return { ok: true, data: r ? { nid: r.nid, active: r.active, hasPw: !!r.hash, updatedAt: r.updatedAt } : null };
+      const c = readAll_('Cases').find(x => x.id === caseId);
+      return { ok: true, data: r ? { nid: r.nid, active: r.active, hasPw: !!r.hash, updatedAt: r.updatedAt, open: famOpen_(c), until: famUntil_(c) } : null };
     }
     if (action !== 'set' && action !== 'off') throw new Error('أمر غير معروف');
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
