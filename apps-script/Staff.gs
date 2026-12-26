@@ -52,19 +52,20 @@ function staffLogin(phone, pin) {
   const cache = CacheService.getScriptCache();
   const kN = 'TT_' + phone, kAll = 'TT_ALL';
   const tN = Number(cache.get(kN) || 0), tAll = Number(cache.get(kAll) || 0);
-  if (tN >= TQ_MAX_TRIES || tAll >= TQ_MAX_ALL) return { ok: false, error: 'محاولات غلط كثير. جرّب بعد ربع ساعة، أو احكي مع المركز.' };
+  if (tN >= TQ_MAX_TRIES) return { ok: false, error: 'محاولات غلط كثير. جرّب بعد ربع ساعة، أو احكي مع المركز.' };
+  if (tAll >= TQ_MAX_ALL) Utilities.sleep(2000);   // ضغط عام: بنبطّئ بس، ما بنسكّر على كل الطاقم
   const hit = tqRows_(TQ_SHEET, TQ_HEAD).filter(r => r.phone === phone && r.active !== 'لا' && r.hash)
     .filter(r => { const s = tqStaff_(r.staffId); return s && s.active !== 'لا'; })
     .find(r => hash_(r.salt, pin) === r.hash);
   if (!hit) {
-    cache.put(kN, String(tN + 1), TQ_LOCK_MIN * 60);
-    cache.put(kAll, String(tAll + 1), TQ_LOCK_MIN * 60);
+    lockBump_(cache, [kN, kAll], TQ_LOCK_MIN * 60);
     return bad;
   }
   cache.remove(kN);
   const token = Utilities.getUuid() + Utilities.getUuid();
   props_().setProperty('TQ_' + token, JSON.stringify({ s: hit.staffId, p: phone, h: hit.hash.slice(0, 16), exp: Date.now() + TQ_SESSION_DAYS * 86400000 }));
   tqClean_();
+  sessCap_('TQ_', 's', hit.staffId, 3);
   log_('الطاقم', 'دخول صفحة الطاقم', 'Staff', hit.staffId);
   return { ok: true, token };
 }
@@ -124,11 +125,15 @@ function staffReport(token, caseId, rep) {
     if (!c) return { ok: false, error: 'هاي الحالة مش إلك، أو خلصت. احكي مع المركز.' };
     if (rep.agree !== true) return { ok: false, error: 'لازم توافق على الإقرار' };
     const vals = {}; let filled = 0;
-    TQ_FIELDS.forEach(k => { const v = String(rep[k] == null ? '' : rep[k]).trim().slice(0, 1000); vals[k] = v; if (v) filled++; });
+    TQ_FIELDS.forEach(k => { let v = String(rep[k] == null ? '' : rep[k]).trim().slice(0, 1000); if (/^[=+\-@]/.test(v)) v = '\u200B' + v; vals[k] = v; if (v) filled++; });
     if (!vals['التقييم العام']) return { ok: false, error: 'اكتب التقييم العام' };
     if (filled < 3) return { ok: false, error: 'عبّي التقرير أكثر لو سمحت' };
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(rep.date || '')) ? rep.date : today_();
     if (day > today_()) return { ok: false, error: 'تاريخ التقرير ما بصير يكون بكرا' };
+    const t0 = new Date(today_() + 'T00:00:00Z'); t0.setUTCDate(t0.getUTCDate() - 7);
+    const minDay = t0.toISOString().slice(0, 10);
+    if (day < minDay) return { ok: false, error: 'التقرير لازم يكون عن آخر أسبوع. للأقدم احكي مع المركز.' };
+    if (c.startDate && day < c.startDate) return { ok: false, error: 'التاريخ قبل ما تبلّش الحالة' };
     const cache = CacheService.getScriptCache(); const kD = 'TR_' + a.s.s + '_' + today_();
     const nD = Number(cache.get(kD) || 0);
     if (nD >= TQ_MAX_REPORTS_DAY) return { ok: false, error: 'بعتت تقارير كثير اليوم. احكي مع المركز.' };
@@ -161,13 +166,15 @@ function staffReport(token, caseId, rep) {
 function staffChangePin(token, oldPin, newPin) {
   let a; try { a = tqAuth_(token); } catch (e) { return tqAuthFail_(); }
   oldPin = tqPin_(oldPin); newPin = tqPin_(newPin);
+  const cache = CacheService.getScriptCache(), kC = 'TC_' + a.s.s;
+  if (Number(cache.get(kC) || 0) >= TQ_MAX_TRIES) return { ok: false, error: 'محاولات غلط كثير. جرّب بعد ربع ساعة.' };
   if (newPin.length !== 6) return { ok: false, error: 'الرمز الجديد لازم يكون 6 أرقام' };
   if (/^(\d)\1{5}$/.test(newPin) || '0123456789'.indexOf(newPin) >= 0 || '9876543210'.indexOf(newPin) >= 0) return { ok: false, error: 'اختار رمز أصعب شوي' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = tqSheet_(TQ_SHEET, TQ_HEAD);
     const r = tqRows_(TQ_SHEET, TQ_HEAD).find(x => x.staffId === a.s.s);
-    if (!r || hash_(r.salt, oldPin) !== r.hash) return { ok: false, error: 'الرمز القديم غلط' };
+    if (!r || hash_(r.salt, oldPin) !== r.hash) { lockBump_(cache, [kC], TQ_LOCK_MIN * 60); return { ok: false, error: 'الرمز القديم غلط' } }
     const salt = Utilities.getUuid(), hash = hash_(salt, newPin);
     sh.getRange(r._row, TQ_HEAD.indexOf('salt') + 1, 1, 2).setNumberFormat('@').setValues([[salt, hash]]);
     props_().deleteProperty('TQ_' + token);

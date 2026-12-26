@@ -121,4 +121,19 @@ t('بعد ربع ساعة بيرجع', R.staffLogin('0790000002', '739251').ok);
 const L6 = R.staffLogin('0790000002', '739251'); R.staffLogout(L6.token); t('خروج', R.staffGet(L6.token).auth);
 t('جلسة منتهية', (() => { const x = R.staffLogin('0790000002', '739251'); const k = 'TQ_' + x.token; const o = JSON.parse(props[k]); o.exp = 1; props[k] = JSON.stringify(o); return R.staffGet(x.token).auth && !(k in props) })());
 t('جلسات الأهل والطاقم ما بيختلطوا', (() => { const x = R.staffLogin('0790000002', '739251'); return R.familyGet(x.token).auth })());
+
+// مراجعة الأمان 26/12
+for (const k in cache) delete cache[k];
+cache['TT_ALL'] = '999';
+t('ضغط عام ما بيسكّر على الطاقم (بس بيبطّئ)', R.staffLogin('0790000002', '739251').ok);
+for (const k in cache) delete cache[k];
+for (let i = 0; i < 6; i++) R.staffLogin('0790000002', '739251');
+t('أكثر إشي 3 جلسات لنفس الشخص', Object.keys(props).filter(k => k.indexOf('TQ_') === 0 && JSON.parse(props[k]).s === 's2').length === 3);
+const Lr = R.staffLogin('0790000001', '246813');
+t('تقرير أقدم من أسبوع مرفوض', /آخر أسبوع/.test(R.staffReport(Lr.token, 'B1001', { agree: true, date: '2026-12-01', 'التقييم العام': 'مستقر', 'الضغط (مثال 120/80)': '1', 'ملاحظات': 'x' }).error || ''));
+R.staffReport(Lr.token, 'B1001', { agree: true, date: '2026-12-19', 'التقييم العام': 'مستقر', 'الضغط (مثال 120/80)': '1', 'ملاحظات': '=HYPERLINK("x")' });
+const lr = sheets['تقارير الممرضين'].rows[sheets['تقارير الممرضين'].rows.length - 1];
+t('نص بيبلّش بـ = بينحفظ كنص مش معادلة', lr[6].charCodeAt(0) === 0x200B && lr[6].slice(1) === '=HYPERLINK("x")');
+for (let i = 0; i < 5; i++) R.staffChangePin(Lr.token, '000000', '864209');
+t('تغيير الرمز: بعد 5 غلط بيوقف', /كثير/.test(R.staffChangePin(Lr.token, '246813', '864209').error || ''));
 console.log(ok ? 'النتيجة: كله نجح' : 'في فشل'); process.exit(ok ? 0 : 1);

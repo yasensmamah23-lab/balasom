@@ -38,22 +38,37 @@ function familyLogin(nid, pw) {
   const cache = CacheService.getScriptCache();
   const kN = 'FT_' + nid, kAll = 'FT_ALL';
   const tN = Number(cache.get(kN) || 0), tAll = Number(cache.get(kAll) || 0);
-  if (tN >= FAM_MAX_TRIES || tAll >= FAM_MAX_ALL) return { ok: false, error: 'محاولات غلط كثير. جرّبوا بعد ربع ساعة، أو احكوا مع المركز.' };
+  if (tN >= FAM_MAX_TRIES) return { ok: false, error: 'محاولات غلط كثير. جرّبوا بعد ربع ساعة، أو احكوا مع المركز.' };
+  if (tAll >= FAM_MAX_ALL) Utilities.sleep(2000);   // ضغط عام: بنبطّئ بس، ما بنسكّر على كل الأهل (مراجعة 26/12)
   const cases = readAll_('Cases');
   const hit = famRows_().filter(r => r.nid === nid && r.active !== 'لا' && r.hash)
     .filter(r => cases.some(c => c.id === r.caseId && FAM_NO_STATUS.indexOf(c.status) < 0))
     .find(r => hash_(r.salt, pw) === r.hash);
   if (!hit) {
-    cache.put(kN, String(tN + 1), FAM_LOCK_MIN * 60);
-    cache.put(kAll, String(tAll + 1), FAM_LOCK_MIN * 60);
+    lockBump_(cache, [kN, kAll], FAM_LOCK_MIN * 60);
     return bad;
   }
   cache.remove(kN);
   const token = Utilities.getUuid() + Utilities.getUuid();
   props_().setProperty('F_' + token, JSON.stringify({ c: hit.caseId, n: nid, h: hit.hash.slice(0, 16), exp: Date.now() + FAM_SESSION_DAYS * 86400000 }));
   famClean_();
+  sessCap_('F_', 'c', hit.caseId, 3);
   log_('الأهل', 'دخول الأهل', 'Cases', hit.caseId);
   return { ok: true, token };
+}
+
+/* ---- مشترك بين صفحة الأهل وصفحة الطاقم (مراجعة الأمان 26/12) ---- */
+// عدّاد المحاولات الغلط تحت قفل، عشان المحاولات المتوازية ما تفلت من الحد
+function lockBump_(cache, keys, ttl) {
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(5000) } catch (e) { }
+  try { keys.forEach(k => cache.put(k, String(Number(cache.get(k) || 0) + 1), ttl)) } finally { try { lock.releaseLock() } catch (e) { } }
+}
+// بنخلي آخر [keep] جلسات بس لنفس الشخص، عشان ما تمتلي خزنة الجلسات
+function sessCap_(prefix, field, id, keep) {
+  const all = props_().getProperties(), mine = [];
+  Object.keys(all).forEach(k => { if (k.indexOf(prefix) === 0) { try { const o = JSON.parse(all[k]); if (String(o[field]) === String(id)) mine.push([k, o.exp]) } catch (e) { } } });
+  mine.sort((a, b) => b[1] - a[1]).slice(keep).forEach(x => props_().deleteProperty(x[0]));
 }
 
 function famClean_() {
