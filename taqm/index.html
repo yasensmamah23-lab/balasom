@@ -89,7 +89,8 @@ function showLogin(msg) {
     <label for="pin">الرمز (6 أرقام، وصلك من المركز على الواتساب)</label><div class="pwr"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" dir="ltr"><button type="button" id="eye" aria-label="فرجيني الرمز">👁</button></div>
     <button class="btn" id="go">دخول</button>
     ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
-    <div class="mut" style="margin-top:12px">نسيت الرمز؟ احكي مع المركز على الواتساب.</div></div>`;
+    <div class="mut" style="margin-top:12px">نسيت الرمز؟ احكي مع المركز على الواتساب.</div></div>
+  <div class="mut" style="text-align:center">🔒 معلومات المرضى سرّية: ممنوع تصويرها أو مشاركتها مع أي حدا. <a href="/privacy.html">سياسة الخصوصية</a></div>`;
   const go = async () => {
     const ph = digits($('#ph').value).replace(/\D/g, ''), pin = digits($('#pin').value).replace(/\D/g, '');
     if (ph.length < 9) return showLogin('اكتب رقم موبايلك كامل');
@@ -171,7 +172,7 @@ function tabRep() {
   const num = (k, l, ph) => `<div><label>${l}</label><input data-k="${k}" inputmode="decimal" dir="ltr" placeholder="${ph || ''}"></div>`;
   $('#tc').innerHTML = `${done ? '<div class="okbox">✓ تقرير اليوم وصل. يعطيك العافية 🤍<div class="mut" style="color:var(--green);font-weight:400;margin-top:4px">إذا في إشي جديد صار، بتقدر تبعت تقرير ثاني.</div></div>' : ''}
     <div class="card">
-      <label>تاريخ التقرير</label><input type="date" id="rdate" value="${esc(D.today)}" max="${esc(D.today)}">
+      <label>تاريخ التقرير</label><input type="date" id="rdate" value="${esc(D.today)}" max="${esc(D.today)}" min="${esc(new Date(Date.parse(D.today + 'T00:00:00Z') - 7 * 864e5).toISOString().slice(0, 10))}">
       ${sel('التقييم العام', 'الوضع العام اليوم *')}
       <h3 style="margin-top:16px">القراءات <span class="mut">(إذا قستها)</span></h3>
       <div class="g3">${num('الضغط (مثال 120/80)', 'الضغط', '120/80')}${num('النبض', 'النبض')}${num('الحرارة (°C)', 'الحرارة', '37')}${num('نسبة الأكسجين %', 'الأكسجين %')}${num('السكر', 'السكر')}${num('التنفس', 'التنفس')}</div>

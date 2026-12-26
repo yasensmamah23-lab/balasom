@@ -306,8 +306,8 @@ async function viewFile(id) {
     const files = await call('getFile', { id });
     close();
     modal('<h3>الملف</h3>' + files.map(f => f.b64 && f.mime.startsWith('image/') ? `<img class="preview" src="data:${f.mime};base64,${f.b64}">` :
-      `<p><a class="btn ghost" target="_blank" href="${esc(f.url)}">فتح ${esc(f.name)} ↗</a></p>`).join('') +
-      files.map(f => `<a class="mut" target="_blank" href="${esc(f.url)}">فتح على Drive ↗</a>`).join('<br>'));
+      `<p><a class="btn ghost" target="_blank" href="${esc(safeUrl(f.url))}">فتح ${esc(f.name)} ↗</a></p>`).join('') +
+      files.map(f => `<a class="mut" target="_blank" href="${esc(safeUrl(f.url))}">فتح على Drive ↗</a>`).join('<br>'));
   } catch (e) { close(); toast(e.message, true) }
 }
 
@@ -958,6 +958,7 @@ async function tqNoteBox() {
 /* ===== تمديد الباقة وانتهاؤها (قرار ياسين 26/12) =====
    التمديد بنفس الحالة: الأيام بتزيد (فتاريخ الانتهاء بيتمدّد لحاله)، والمبلغ بينضاف للإجمالي كدفعة مستحقة، وأجرة الطاقم بتزيد.
    الانتهاء ما بيصير لحاله: قبل 3 أيام تنبيه، ولما يخلص التاريخ ياسين بيختار تمديد أو إنهاء. */
+const safeUrl = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
 const dDiff = (a, b) => { const P = x => { const p = String(x).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) }; return Math.round((P(a) - P(b)) / 86400000) };
 function extBox() {
   const { c } = CUR, box = $('#extBox'); if (!box) return;
@@ -975,9 +976,11 @@ function extBox() {
 }
 function extForm() {
   const { c } = CUR, st = S.boot.settings, type = c.serviceType, shift = String(c.shift || '24');
-  const from = c.status === 'منتهي' || c.endDate < today() ? addDays(c.endDate, 1) : addDays(c.endDate, 1);
+  // التمديد بيبلّش اليوم اللي بعد الانتهاء، أو اليوم إذا الحالة خالصة من زمان (ما بنحاسب على أيام راحت)، وبيتعدّل
+  let from = addDays(c.endDate, 1) > today() ? addDays(c.endDate, 1) : today();
   modal(`<h3>🔁 تمديد باقة ${esc(c.ptName || '')}</h3>
-    <div class="mut">نفس المعلومات ونفس ${esc((staffById(c.staffId) || {}).name || 'المرافق')}. التمديد بيبلّش ${esc(dayName(from))}.</div>
+    <div class="mut">نفس المعلومات ونفس ${esc((staffById(c.staffId) || {}).name || 'المرافق')}.</div>
+    <label>التمديد بيبلّش من</label><input id="extFrom" type="date" value="${esc(from)}" min="${esc(addDays(c.endDate, 1))}">
     <div class="chips" id="extQ" style="margin-top:10px"><button class="chip" data-d="7">أسبوع</button><button class="chip on" data-d="30">شهر</button><button class="chip" data-d="">عدد أيام</button></div>
     <label>عدد الأيام</label><input id="extD" type="number" inputmode="numeric" min="1" value="30">
     <div class="mut" id="extL" style="margin-top:6px"></div>
@@ -993,7 +996,9 @@ function extForm() {
       q('#extL').textContent = d ? `من ${dayName(from)} لـ ${dayName(addDays(from, d - 1))}${r.label ? ' — ' + r.label : ''}${r.hint ? ' — ' + r.hint : ''}` : '';
     };
     q('#extQ').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { q('#extQ').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); if (b.dataset.d) q('#extD').value = b.dataset.d; else { q('#extD').value = ''; q('#extD').focus() } calc() });
-    q('#extD').oninput = calc; calc();
+    q('#extD').oninput = calc;
+    q('#extFrom').onchange = () => { const v = q('#extFrom').value; if (v && v > c.endDate) { from = v; q('#extDue').value = v } else q('#extFrom').value = from; calc() };
+    calc();
     q('#extSave').onclick = async () => {
       const err = t => { q('#extErr').innerHTML = '<div class="alert red" style="cursor:default;margin-top:10px">' + esc(t) + '</div>' };
       const d = Math.round(n(q('#extD').value)), price = n(q('#extP').value), add = n(q('#extS').value), due = q('#extDue').value;
@@ -1009,6 +1014,8 @@ function extForm() {
       data.pkgLabel = (c.pkgLabel ? c.pkgLabel + ' + ' : '') + 'تمديد ' + (r.label || d + ' يوم');
       data.notes = (c.notes ? c.notes + '\n' : '') + '🔁 تمديد ' + (r.label || d + ' يوم') + ' من ' + from + ' لـ ' + end + (price ? ' بـ ' + fmt(price) + ' د.أ' : '') + ' (' + today() + ')';
       const inst = (CUR.installments || []).filter(i => i.id).map(i => ({ dueDate: i.dueDate, amount: i.amount }));
+      // إذا الحالة ما إلها جدول دفعات، المبلغ الأصلي كان «دفعة وحدة» ضمنية: بنثبّته قبل ما نضيف التمديد عشان ما يختفي من المستحق
+      if (!inst.length && n(c.total) > 0) inst.push({ dueDate: c.startDate, amount: n(c.total) });
       if (price > 0) inst.push({ dueDate: due || from, amount: price });
       const b = q('#extSave'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
       try {
@@ -1037,7 +1044,7 @@ function tabSum() {
       <dt>الرقم</dt><dd><a href="tel:${esc(c.reqPhone)}">${esc(c.reqPhone)}</a> ${c.reqPhone2 ? '— طوارئ: <a href="tel:' + esc(c.reqPhone2) + '">' + esc(c.reqPhone2) + '</a>' : ''}</dd>
       <dt>المسؤول</dt><dd>${s.name ? `<a href="#" id="toStaff">${esc(s.name)}</a> (${esc(s.type)})` : '<span class="pill red">ما في تعيين</span>'}</dd>
       <dt>الفترة</dt><dd>${esc(c.startDate || '—')} ${c.endDate && c.endDate !== c.startDate ? '← ' + esc(c.endDate) : ''} ${c.pkgLabel ? '(' + esc(c.pkgLabel) + ')' : ''}</dd>
-      <dt>العقد</dt><dd>${c.contractStatus === 'موقّع' ? '<span class="pill green">موقّع</span>' : '<span class="pill gold">' + esc(c.contractStatus || 'مش موقّع') + '</span>'} ${c.contractLink ? `<a target="_blank" href="${esc(c.contractLink)}">فتح ↗</a>` : ''}</dd>
+      <dt>العقد</dt><dd>${c.contractStatus === 'موقّع' ? '<span class="pill green">موقّع</span>' : '<span class="pill gold">' + esc(c.contractStatus || 'مش موقّع') + '</span>'} ${c.contractLink ? `<a target="_blank" href="${esc(safeUrl(c.contractLink))}">فتح ↗</a>` : ''}</dd>
       <dt>المصدر</dt><dd>${esc(c.source || '—')}</dd>
       ${c.notes ? `<dt>ملاحظات</dt><dd>${esc(c.notes)}</dd>` : ''}${c.lostReason ? `<dt>سبب الإلغاء</dt><dd>${esc(c.lostReason)}</dd>` : ''}
     </dl></div>
@@ -1076,7 +1083,7 @@ function tabPt() {
     ${R('الاسم', c.ptName)}${R('الجنس', c.ptGender)}${R('العمر', c.ptAge)}${R('التشخيص', c.ptDiagnosis)}${R('أمراض مزمنة', c.ptChronic)}${R('الأدوية', c.ptMeds)}
     ${R('الحساسية', c.ptAllergy)}${R('الطبيب', c.ptDoctor)}${R('الحركة', c.ptMobility)}${R('الأجهزة', c.ptDevices)}${R('المنطقة', c.ptArea)}${R('العنوان', c.ptAddress)}${R('ملاحظات البيت', c.homeNotes)}
     </dl>
-    <div class="btns" style="margin-top:10px">${c.ptLocation ? `<a class="btn ghost sm" target="_blank" href="${esc(c.ptLocation)}">📍 الموقع ↗</a>` : ''}${c.ptIdFile ? `<button class="btn ghost sm" id="vid">🪪 صورة الهوية</button>` : ''}</div></div>`;
+    <div class="btns" style="margin-top:10px">${safeUrl(c.ptLocation) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(safeUrl(c.ptLocation))}">📍 الموقع ↗</a>` : ''}${c.ptIdFile ? `<button class="btn ghost sm" id="vid">🪪 صورة الهوية</button>` : ''}</div></div>`;
   if ($('#vid')) $('#vid').onclick = () => viewFile(c.ptIdFile);
 }
 
