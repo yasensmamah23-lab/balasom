@@ -876,8 +876,10 @@ async function famBox() {
   let f; try { f = await famCall('get', { caseId: id }) } catch (e) { if ($('#famBox') && CUR.c.id === id) $('#famBox').innerHTML = '<div class="mut">🔑 صفحة الأهل: ' + esc(errTxt(e)) + '</div>'; return }
   const box = $('#famBox'); if (!box || CUR.c.id !== id) return;
   const on = !!(f && f.hasPw && f.active !== 'لا'), closed = /استفسار|ملغي/.test(c.status || '');
-  box.innerHTML = `<div class="row"><b class="grow">🔑 صفحة الأهل</b>${on ? '<span class="pill green">مفعّلة</span>' : f ? '<span class="pill gold">موقّفة</span>' : ''}</div>
-    <div class="mut" style="margin:6px 0 10px">${on ? 'الأهل بيدخلوا بالرقم الوطني <b dir="ltr">' + esc(f.nid) + '</b> وكلمة السر اللي انبعتتلهم. إذا نسيوها، اعمل كلمة سر جديدة وابعتها.' : 'الأهل بيشوفوا التقارير اليومية والدفعات ومعلومات المريض من موبايلهم.'}${closed ? '<br>⚠️ الحالة «' + esc(c.status) + '»: الأهل ما بيقدروا يدخلوا لحد ما تصير مؤكدة أو شغّالة.' : ''}</div>
+  // وقف لحاله بعد نهاية الحالة بـ 14 يوم (قرار 26/12)
+  const auto = on && f.open === false, till = on && f.open !== false && f.until ? f.until : '';
+  box.innerHTML = `<div class="row"><b class="grow">🔑 صفحة الأهل</b>${auto ? '<span class="pill gold">وقفت لحالها</span>' : on ? '<span class="pill green">مفعّلة</span>' : f ? '<span class="pill gold">موقّفة</span>' : ''}</div>
+    <div class="mut" style="margin:6px 0 10px">${on ? 'الأهل بيدخلوا بالرقم الوطني <b dir="ltr">' + esc(f.nid) + '</b> وكلمة السر اللي انبعتتلهم. إذا نسيوها، اعمل كلمة سر جديدة وابعتها.' : 'الأهل بيشوفوا التقارير اليومية والدفعات ومعلومات المريض من موبايلهم.'}${closed ? '<br>⚠️ الحالة «' + esc(c.status) + '»: الأهل ما بيقدروا يدخلوا لحد ما تصير مؤكدة أو شغّالة.' : ''}${auto ? '<br>⏹ الحالة منتهية من أكثر من 14 يوم، فدخول الأهل وقف لحاله. إذا مدّدت الحالة، بيرجع بنفس كلمة السر.' : ''}${till ? '<br>⏳ الحالة منتهية: الأهل بيقدروا يدخلوا لحد ' + esc(dayName(till)) + '، وبعدها الدخول بيوقف لحاله.' : ''}</div>
     ${on ? '<div class="btns"><button class="btn wa sm" id="famNew">كلمة سر جديدة وابعتها</button><button class="btn red sm" id="famOff">وقّف الدخول</button></div>' : '<button class="btn gold full" id="famNew">فعّل صفحة الأهل وابعتلهم الدخول</button>'}`;
   // قانون حماية البيانات (قرار ياسين 26/12): صفحة الأهل ما بتتفعّل إلا بعد ما الأهل يوقّعوا العقد اللي فيه بند الموافقة
   if (!on && c.contractStatus !== 'موقّع') {
