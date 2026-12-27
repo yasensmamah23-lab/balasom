@@ -447,9 +447,9 @@ document.addEventListener('input', touched); document.addEventListener('click', 
 async function render(y) {
   const { v, arg } = SCR[LV - 1], k = S.k = (S.k || 0) + 1;
   S.view = v; $('#fab').style.display = S.token && (v === 'dash' || v === 'cases') ? '' : 'none';
-  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v || ((v === 'case' || v === 'form') && b.dataset.v === 'cases') || ((v === 'staffOne' || v === 'apps') && b.dataset.v === 'staff')));
+  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v || ((v === 'case' || v === 'form') && b.dataset.v === 'cases') || ((v === 'staffOne' || v === 'apps') && b.dataset.v === 'staff') || (v === 'exp' && b.dataset.v === 'dash')));
   window.scrollTo(0, 0);
-  await ({ dash: viewDash, cases: viewCases, case: viewCase, form: openCaseForm, staff: viewStaff, staffOne: viewStaffOne, apps: viewApps, settings: viewSettings })[v](arg);
+  await ({ dash: viewDash, cases: viewCases, case: viewCase, form: openCaseForm, staff: viewStaff, staffOne: viewStaffOne, apps: viewApps, exp: viewExp, settings: viewSettings })[v](arg);
   if (y && k === S.k) window.scrollTo(0, y);
 }
 function loading() { $('#app').innerHTML = '<div class="loading"><span class="spin"></span></div>' }
@@ -481,6 +481,7 @@ async function viewDash() {
       <div class="kpi green"><div class="v">${d.availStaff.length}</div><div class="l">طاقم متاح</div></div>
       <div class="kpi gold"><div class="v">${fmt(d.income)}</div><div class="l">دخل الشهر (د.أ)</div></div>
       <div class="kpi gold"><div class="v">${fmt(d.profit)}</div><div class="l">ربح حالات الشهر (د.أ)</div></div>
+      <div class="kpi red" id="expK" style="grid-column:1/-1;cursor:pointer"><div class="row"><div class="grow"><div class="v" id="expV">…</div><div class="l">مصاريف المكتب هالشهر (د.أ)</div></div><b id="expN" style="color:var(--navy);font-size:14px"></b><span class="mut">‹</span></div></div>
       <div class="kpi red"><div class="v">${fmt(d.debts)}</div><div class="l">ديون على الأهالي</div></div>
       <div class="kpi red"><div class="v">${fmt(d.staffDue)}</div><div class="l">مستحقات للطاقم</div></div>
       <div class="kpi navy"><div class="v">${d.leads} → ${d.converted}</div><div class="l">استفسارات ← حجوزات (${d.conv}%)</div></div>
@@ -494,6 +495,74 @@ async function viewDash() {
   $('#app').querySelectorAll('[data-c]').forEach(e => e.onclick = () => { if (e.dataset.c) { S.caseTab = 'sum'; go('case', e.dataset.c) } else if (e.dataset.s) go('staffOne', e.dataset.s) });
   $('#app').querySelectorAll('[data-s]:not([data-c])').forEach(e => e.onclick = () => go('staffOne', e.dataset.s));
   $('#app').querySelectorAll('[data-q]').forEach(b => b.onclick = e => { e.stopPropagation(); quickDaily(b.dataset.q, b) });
+  $('#expK').onclick = () => go('exp', today().slice(0, 7));
+  expCall('list', { month: today().slice(0, 7) }).then(x => { if (k !== S.k || !$('#expV')) return; $('#expV').textContent = fmt(x.total); $('#expN').textContent = 'صافي الشهر ' + fmt(n(d.profit) - n(x.total)) })
+    .catch(e => { if (k !== S.k || !$('#expV')) return; $('#expV').textContent = '—'; if (expSoon(e)) $('#expN').textContent = 'ناقصها خطوة' });
+}
+
+/* ============ مصاريف المكتب (دعاية، نقل، وغيره) ============ */
+// مصاريف عامة مش لحالة معيّنة. صافي الشهر = ربح حالات الشهر − المصاريف. الحذف ما بيمسح من الشيت
+function expCall(action, p) {
+  return new Promise((res, rej) => {
+    if (!window.google || !google.script) return rej(new Error('افتح النظام من رابطه'));
+    google.script.run.withSuccessHandler(r => {
+      if (r && r.ok) return res(r.data);
+      if (r && r.auth) { logoutLocal(); return rej(new Error(r.error)) }
+      rej(new Error(r ? r.error : 'خطأ'))
+    }).withFailureHandler(e => rej(e)).expAdmin(S.token, action, p || {});
+  })
+}
+const expSoon = e => /expAdmin|not (a )?function|not defined|غير معروف|unknown|ما لقينا/i.test(String(e && e.message || e || ''));
+const MONTHS_AR = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const EXP_CATS = ['📣 دعاية وإعلان', '🚗 نقل ومواصلات'];
+const monShift = (m, k) => { const [y, mo] = m.split('-').map(Number), d = new Date(Date.UTC(y, mo - 1 + k, 1)); return d.toISOString().slice(0, 7) };
+async function viewExp(arg) {
+  const k = S.k, cur = today().slice(0, 7), m = /^\d{4}-\d{2}$/.test(arg || '') ? arg : cur; loading();
+  const back = `<div class="row"><button class="btn ghost sm" id="bk">→ الرئيسية</button></div>`;
+  let d; try { d = await expCall('list', { month: m }) } catch (e) {
+    if (k !== S.k) return;
+    $('#app').innerHTML = back + `<h2 style="margin-top:10px">مصاريف المكتب</h2><div class="card">${expSoon(e) ? '⚙️ الصفحة جاهزة، بس لسا ناقصها خطوة على الـApps Script (من اللابتوب). بعدها بتسجّل المصاريف هون.' : esc(errTxt(e))}</div>`;
+    $('#bk').onclick = () => LV > 1 ? up() : up('dash'); return;
+  }
+  if (k !== S.k) return;
+  const [y, mo] = m.split('-').map(Number), byCat = {};
+  d.items.forEach(x => byCat[x.category] = (byCat[x.category] || 0) + n(x.amount));
+  const cats = Object.keys(byCat);
+  $('#app').innerHTML = back + `<h2 style="margin-top:10px">مصاريف المكتب</h2>
+    <div class="card"><div class="mut" style="margin-bottom:6px">مصروف جديد</div>
+      <div class="chips" id="xC" style="flex-wrap:wrap">${EXP_CATS.map(c => `<button type="button" class="chip" data-x="${esc(c)}">${esc(c)}</button>`).join('')}<button type="button" class="chip" data-x="">غير هيك</button></div>
+      <input id="xO" placeholder="شو المصروف؟ (مثلاً قرطاسية)" hidden style="margin-bottom:6px">
+      <div class="g2"><div><label>المبلغ (د.أ)</label><input id="xA" type="number" inputmode="decimal" min="0" step="0.5"></div><div><label>التاريخ</label><input id="xD" type="date" value="${m === cur ? today() : m + '-01'}"></div></div>
+      <label>ملاحظة (اختياري)</label><input id="xN" placeholder="مثلاً: إعلان فيسبوك أسبوع">
+      <button class="btn gold full" style="margin-top:12px" id="xS">سجّل المصروف</button></div>
+    <div class="row" style="margin:14px 0 8px"><button class="btn ghost sm" id="mP">→</button><b class="grow" style="text-align:center">${MONTHS_AR[mo - 1]} ${y}</b><button class="btn ghost sm" id="mN"${m >= cur ? ' disabled' : ''}>←</button></div>
+    <div class="card"><div class="row"><span class="grow">مجموع مصاريف الشهر</span><b style="font-size:18px;color:var(--red)">${fmt(d.total)} د.أ</b></div>
+      ${cats.length > 1 ? cats.map(c => `<div class="row mut" style="margin-top:4px"><span class="grow">${esc(c)}</span><span>${fmt(byCat[c])}</span></div>`).join('') : ''}</div>
+    <div class="card">${d.items.length ? d.items.map(x => `<div class="item"><div class="grow"><b>${esc(x.category)}</b><div class="mut">${esc(dayName(x.date))}${x.note ? ' — ' + esc(x.note) : ''}</div></div><b>${fmt(x.amount)}</b><button class="btn red sm" data-del="${esc(x.id)}" aria-label="احذف">✕</button></div>`).join('') : '<div class="mut">ما في مصاريف بهالشهر.</div>'}</div>`;
+  $('#bk').onclick = () => LV > 1 ? up() : up('dash');
+  $('#mP').onclick = () => up('exp', monShift(m, -1));
+  $('#mN').onclick = () => up('exp', monShift(m, 1));
+  let cat = null;
+  $('#xC').querySelectorAll('[data-x]').forEach(b => b.onclick = () => {
+    cat = b.dataset.x; $('#xC').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+    $('#xO').hidden = cat !== ''; if (cat === '') $('#xO').focus(); else $('#xA').focus();
+  });
+  $('#xS').onclick = async () => {
+    const category = cat === '' ? $('#xO').value.trim() : cat, amount = n($('#xA').value), date = $('#xD').value;
+    if (cat === null) return toast('اختار نوع المصروف', true);
+    if (!category) { $('#xO').focus(); return toast('اكتب شو المصروف', true) }
+    if (!(amount > 0)) { $('#xA').focus(); return toast('اكتب المبلغ', true) }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return toast('اختار التاريخ', true);
+    if (amount >= 1000 && !confirm(`المبلغ ${fmt(amount)} د.أ. متأكد؟`)) return;
+    $('#xS').disabled = true;
+    try { await act(() => expCall('add', { category, amount, date, note: $('#xN').value.trim() }), 'انسجّل ✅') } catch (e) { $('#xS').disabled = false; return }
+    up('exp', date.slice(0, 7));
+  };
+  $('#app').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const x = d.items.find(i => i.id === b.dataset.del); if (!x || !confirm(`نحذف «${x.category}» ${fmt(x.amount)} د.أ؟`)) return;
+    b.disabled = true; try { await act(() => expCall('del', { id: x.id }), 'انحذف') } catch (e) { b.disabled = false; return }
+    up('exp', m);
+  });
 }
 
 /* ============ قائمة الحالات ============ */
