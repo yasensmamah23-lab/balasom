@@ -560,7 +560,11 @@ async function openCaseForm(existing) {
     ${F('ptDiagnosis', 'التشخيص')}${T('ptChronic', 'الأمراض المزمنة')}${T('ptMeds', 'الأدوية')}${F('ptAllergy', 'الحساسية')}${F('ptDoctor', 'الطبيب المعالج ورقمه')}
     <label>الحركة</label><select data-k="ptMobility"><option></option>${opt(['بيمشي لحاله', 'بيمشي بمساعدة', 'كرسي متحرك', 'طريح فراش'], c.ptMobility)}</select>
     ${F('ptDevices', 'الأجهزة الطبية (أكسجين، قسطرة، PEG، فرشة هوائية…)')}
-    <div class="g2"><div>${F('ptArea', 'المنطقة')}</div><div>${F('ptLocation', 'رابط الموقع (لوكيشن)', 'url')}</div></div>
+    <div id="areaBox"><input type="hidden" data-k="ptArea" value="${esc(c.ptArea || '')}">
+      <div class="g2"><div><label>المحافظة</label><select id="aGov"><option value="">— اختار —</option>${GOVS.map(g => `<option>${g}</option>`).join('')}</select></div>
+      <div><label>الحي / المنطقة</label><input id="aHay" list="hayL" autocomplete="off"><datalist id="hayL"></datalist></div></div>
+      <label>اسم الشارع</label><input id="aSt" autocomplete="off"></div>
+    ${F('ptLocation', 'رابط الموقع (لوكيشن)', 'url')}
     ${T('ptAddress', 'العنوان بالتفصيل')}${T('homeNotes', 'ملاحظات البيت (طابق، مصعد، مين موجود، طلبات خاصة)')}
     <label>صورة الهوية</label><div class="row"><input type="file" id="idf" accept="image/*,application/pdf" class="grow"><span id="idok" class="mut">${c.ptIdFile ? '✅ مرفوعة' : ''}</span></div>
   </fieldset>
@@ -596,7 +600,7 @@ async function openCaseForm(existing) {
     <div class="mut" id="profitLine"></div>
   </fieldset>
   <fieldset><legend>العقد وملاحظات</legend>
-    <div class="g2"><div><label>العقد</label><select data-k="contractStatus">${opt(['مش موقّع', 'انبعت', 'موقّع'], c.contractStatus)}</select></div><div>${F('contractLink', 'رابط العقد PDF', 'url')}</div></div>
+    <div class="g2"><div><label>العقد</label><select data-k="contractStatus">${opt(['مش موقّع', 'انبعت', 'موقّع'], c.contractStatus)}</select></div><div><label>ملف العقد</label><input type="hidden" data-k="contractLink" value="${esc(c.contractLink || '')}"><input type="file" id="cfile" accept="application/pdf,image/*" style="display:none"><button type="button" class="btn ghost full" id="cpick">📎 ${c.contractLink ? 'بدّل الملف' : 'اختار ملف'}</button><span id="cok" class="mut">${c.contractLink ? '✅ مرفوع' : ''}</span></div></div>
     ${T('notes', 'ملاحظات عامة')}
     ${c.status === 'ملغي' || c.lostReason ? F('lostReason', 'سبب الإلغاء / عدم الحجز') : ''}
   </fieldset>
@@ -695,7 +699,7 @@ async function openCaseForm(existing) {
   /* حالة جديدة: 5 خانات بس، والباقي مخفي مش ممسوح. «كل التفاصيل» بيفرجي النموذج كامل وبيضل اللي تعبّى */
   if (!existing) {
     const app = $('#app'), box = k => app.querySelector(`[data-k="${k}"]`).parentElement;
-    const keep = [box('reqName'), box('reqPhone'), box('ptArea'), $('#seg').previousElementSibling, $('#seg'), $('#shiftBox'), $('#visitBox'), box('startDate'), $('#preBox')];
+    const keep = [box('reqName'), box('reqPhone'), $('#areaBox'), $('#seg').previousElementSibling, $('#seg'), $('#shiftBox'), $('#visitBox'), box('startDate'), $('#preBox')];
     app.querySelectorAll('fieldset, fieldset *').forEach(e => { if (!keep.some(x => x.contains(e) || e.contains(x))) e.classList.add('qh') });
     app.querySelectorAll('fieldset legend').forEach(e => e.classList.add('qh'));
     const nl = box('reqName').querySelector('label'); nl.textContent = 'اسم صاحب الطلب';
@@ -707,6 +711,13 @@ async function openCaseForm(existing) {
     const chk = () => { const v = latDigits(e.value); if (v !== e.value) e.value = v; h.textContent = phoneProblem(e.value) ? '⚠️ ' + phoneProblem(e.value) : '' };
     e.addEventListener('input', chk); chk();
   });
+  { const a = areaSplit(c.ptArea), gv = $('#aGov'), hy = $('#aHay'), sv = $('#aSt');
+    gv.value = a.gov; hy.value = a.hay; sv.value = a.st;
+    const lst = () => { $('#hayL').innerHTML = (HAYS[gv.value] || []).map(h => `<option value="${esc(h)}">`).join('') };
+    const put = () => { const g = gv.value, h = hy.value.trim(), t = sv.value.trim(); setv('ptArea', [g, h, t].filter(Boolean).join(' - ')) };
+    gv.onchange = () => { lst(); put() }; hy.oninput = sv.oninput = put; lst() }
+  $('#cpick').onclick = () => $('#cfile').click();
+  $('#cfile').onchange = async e => { try { const id = await uploadInput(e.target); if (id) { setv('contractLink', id); $('#cok').textContent = '✅ انرفع' } } catch (er) { } };
   $('#idf').onchange = async e => { try { c.ptIdFile = await uploadInput(e.target); $('#idok').textContent = '✅ مرفوعة' } catch (er) { } };
   $('#cancel').onclick = () => up();
   $('#save').onclick = async () => {
@@ -1040,6 +1051,17 @@ function extBox() {
 }
 const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], WD_S = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const wdTxt = a => a.map(i => WD[i]).join('، ');
+/* المنطقة: المحافظة من قائمة، والحي (مع اقتراحات) واسم الشارع. بتنحفظ بخانة «المنطقة» نفسها: «الزرقاء - حي معصوم - شارع …» */
+const GOVS = ['عمّان', 'الزرقاء', 'إربد', 'البلقاء', 'مادبا', 'المفرق', 'جرش', 'عجلون', 'الكرك', 'الطفيلة', 'معان', 'العقبة'];
+const HAYS = {
+  'عمّان': ['عبدون', 'الصويفية', 'خلدا', 'تلاع العلي', 'الجبيهة', 'أم السماق', 'دابوق', 'الرابية', 'أم أذينة', 'الشميساني', 'جبل عمّان', 'جبل الحسين', 'جبل اللويبدة', 'العبدلي', 'وادي السير', 'البيادر', 'مرج الحمام', 'صويلح', 'شفا بدران', 'أبو نصير', 'طبربور', 'ماركا', 'الهاشمي الشمالي', 'القويسمة', 'أبو علندا', 'الجويدة', 'اليادودة', 'المقابلين', 'ضاحية الياسمين', 'ضاحية الرشيد', 'المدينة الرياضية', 'الجاردنز', 'الدوار السابع', 'سحاب', 'ناعور'],
+  'الزرقاء': ['الزرقاء الجديدة', 'الرصيفة', 'الهاشمية', 'الضليل', 'الأزرق', 'حي معصوم', 'جبل طارق', 'الغويرية', 'عوجان', 'الزواهرة', 'حي رمزي', 'بيرين', 'وسط البلد'],
+  'إربد': ['وسط البلد', 'الحي الشرقي', 'الحي الجنوبي', 'حي النزهة', 'إيدون', 'الحصن', 'الرمثا', 'بشرى', 'حكما', 'الصريح', 'كفر يوبا'],
+  'البلقاء': ['السلط', 'الفحيص', 'ماحص', 'عين الباشا', 'دير علا', 'الشونة الجنوبية'],
+  'مادبا': ['وسط مادبا', 'ذيبان', 'ماعين'], 'المفرق': ['وسط المفرق', 'الرويشد', 'الصفاوي'], 'جرش': ['وسط جرش', 'سوف', 'ساكب'], 'عجلون': ['وسط عجلون', 'عنجرة', 'كفرنجة'],
+  'الكرك': ['وسط الكرك', 'المزار الجنوبي', 'القصر', 'غور الصافي'], 'الطفيلة': ['وسط الطفيلة', 'بصيرا'], 'معان': ['وسط معان', 'وادي موسى', 'الشوبك'], 'العقبة': ['وسط العقبة', 'القويرة']
+};
+const areaSplit = v => { const p = String(v || '').split(' - '), g = GOVS.find(x => srchNorm(x) === srchNorm(p[0])); return g ? { gov: g, hay: p[1] || '', st: p.slice(2).join(' - ') } : { gov: '', hay: String(v || ''), st: '' } };
 const perL = k => k === 1 ? 'يوم واحد' : k === 2 ? 'يومين' : k + ' أيام';
 const dyL = k => k === 1 ? 'يوم' : k === 2 ? 'يومين' : k <= 10 ? k + ' أيام' : k + ' يوم';
 const wkL = k => k === 1 ? 'أسبوع' : k === 2 ? 'أسبوعين' : k + ' أسابيع';
@@ -1210,7 +1232,7 @@ function tabSum() {
       <dt>الرقم</dt><dd><a href="tel:${esc(c.reqPhone)}">${esc(c.reqPhone)}</a> ${c.reqPhone2 ? '— طوارئ: <a href="tel:' + esc(c.reqPhone2) + '">' + esc(c.reqPhone2) + '</a>' : ''}</dd>
       <dt>المسؤول</dt><dd>${s.name ? `<a href="#" id="toStaff">${esc(s.name)}</a> (${esc(s.type)})` : '<span class="pill red">ما في تعيين</span>'}</dd>
       <dt>الفترة</dt><dd>${esc(c.startDate || '—')} ${c.endDate && c.endDate !== c.startDate ? '← ' + esc(c.endDate) : ''} ${c.pkgLabel ? '(' + esc(c.pkgLabel) + ')' : ''}</dd>
-      <dt>العقد</dt><dd>${c.contractStatus === 'موقّع' ? '<span class="pill green">موقّع</span>' : '<span class="pill gold">' + esc(c.contractStatus || 'مش موقّع') + '</span>'} ${c.contractLink ? `<a target="_blank" href="${esc(safeUrl(c.contractLink))}">فتح ↗</a>` : ''}</dd>
+      <dt>العقد</dt><dd>${c.contractStatus === 'موقّع' ? '<span class="pill green">موقّع</span>' : '<span class="pill gold">' + esc(c.contractStatus || 'مش موقّع') + '</span>'} ${safeUrl(c.contractLink) ? `<a target="_blank" href="${esc(safeUrl(c.contractLink))}">فتح ↗</a>` : c.contractLink ? '<button class="btn ghost sm" id="vctr">📄 فتح العقد</button>' : ''}</dd>
       <dt>المصدر</dt><dd>${esc(c.source || '—')}</dd>
       ${c.notes ? `<dt>ملاحظات</dt><dd>${esc(c.notes)}</dd>` : ''}${c.lostReason ? `<dt>سبب الإلغاء</dt><dd>${esc(c.lostReason)}</dd>` : ''}
     </dl></div>
@@ -1228,6 +1250,7 @@ function tabSum() {
   const ttl = { pay: 'تذكير دفعة', renew: 'عرض تجديد', care: 'اطمئنان', nurse: 'تفاصيل الحالة للممرض', weekly: 'ملخص أسبوعي للأهل (راجعه قبل ما تبعته)', fb: 'رابط التقييم للأهل' };
   $('#tc').querySelectorAll('[data-m]').forEach(b => b.onclick = () => b.dataset.m === 'nurse' ? sendNurse(ttl.nurse) : waMsg(ttl[b.dataset.m], c.reqPhone, MSG[b.dataset.m]()));
   if ($('#toStaff')) $('#toStaff').onclick = e => { e.preventDefault(); go('staffOne', c.staffId) };
+  if ($('#vctr')) $('#vctr').onclick = () => viewFile(c.contractLink);
   $('#waMore').onclick = () => { const l = $('#waList'); l.hidden = !l.hidden; $('#waMore').setAttribute('aria-expanded', !l.hidden); $('#waMore').textContent = '💬 رسالة واتساب ' + (l.hidden ? '▾' : '▴') };
   if ($('#sumDaily')) $('#sumDaily').onclick = () => quickDaily(c.id, $('#sumDaily'));
   if ($('#toPay')) $('#toPay').onclick = () => { const t = document.querySelector('[data-t="pay"]'); if (t) t.click(); if ($('#addp')) $('#addp').click() };
