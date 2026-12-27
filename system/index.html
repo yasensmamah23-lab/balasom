@@ -515,7 +515,7 @@ async function viewCases() {
       .filter(c => !q || srchNorm([c.id, c.ptName, c.reqName, c.reqPhone, c.ptArea, c.staffName].join(' ')).indexOf(q) >= 0 || (qd.length >= 3 && phoneDigits(c.reqPhone).indexOf(qd) >= 0));
     $('#cl').innerHTML = rows.length ? rows.map(c => `<div class="card list-card" data-c="${esc(c.id)}">
       <div class="row"><b class="grow">${esc(c.ptName || '(بدون اسم)')}</b><span class="pill s-${esc(c.status)}">${esc(c.status)}</span></div>
-      <div class="mut">${esc(c.id)} — ${esc(c.reqName)} ${c.ptArea ? '— ' + esc(c.ptArea) : ''}</div>
+      <div class="mut">${esc(c.id)} — ${esc(c.reqName)} ${c.ptArea ? '— ' + esc(areaShort(c.ptArea)) : ''}</div>
       <div class="row mut" style="margin-top:4px"><span class="grow">${esc(SVC[c.serviceType] || '')} ${c.serviceType === 'visit' ? esc(c.visitProc) : (c.shift ? esc(c.shift) + ' ساعة' : '')} ${c.staffName ? '— ' + esc(c.staffName) : ''}</span>
       ${c.total ? `<span>${c.remaining > 0.001 ? '<span class="pill red">ضايل ' + fmt(c.remaining) + '</span>' : '<span class="pill green">مدفوع</span>'}</span>` : ''}</div></div>`).join('') : '<div class="empty">ما في حالات</div>';
     $('#cl').querySelectorAll('[data-c]').forEach(e => e.onclick = () => { S.caseTab = 'sum'; go('case', e.dataset.c) });
@@ -1062,6 +1062,7 @@ const HAYS = {
   'الكرك': ['وسط الكرك', 'المزار الجنوبي', 'القصر', 'غور الصافي'], 'الطفيلة': ['وسط الطفيلة', 'بصيرا'], 'معان': ['وسط معان', 'وادي موسى', 'الشوبك'], 'العقبة': ['وسط العقبة', 'القويرة']
 };
 const areaSplit = v => { const p = String(v || '').split(' - '), g = GOVS.find(x => srchNorm(x) === srchNorm(p[0])); return g ? { gov: g, hay: p[1] || '', st: p.slice(2).join(' - ') } : { gov: '', hay: String(v || ''), st: '' } };
+const areaShort = v => { const a = areaSplit(v); return a.gov ? [a.gov, a.hay].filter(Boolean).join(' - ') : a.hay }; // بقائمة الحالات: المحافظة والحي بس، الشارع بملف الحالة
 const perL = k => k === 1 ? 'يوم واحد' : k === 2 ? 'يومين' : k + ' أيام';
 const dyL = k => k === 1 ? 'يوم' : k === 2 ? 'يومين' : k <= 10 ? k + ' أيام' : k + ' يوم';
 const wkL = k => k === 1 ? 'أسبوع' : k === 2 ? 'أسبوعين' : k + ' أسابيع';
