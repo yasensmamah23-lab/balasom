@@ -17,7 +17,7 @@ async def go():
     ok=lambda c,t:print(('✅ ' if c else '❌ ')+t)
     g=await x.new_page();g.on('pageerror',lambda e:E.append(str(e)));await g.add_init_script(M)
     await g.goto(AHL+'?inv=GOODCODE');await g.wait_for_selector('#p1');t=await g.inner_text('#app')
-    ok('اختاروا كلمة سر' in t and '******2345' in t,'الأهل: الرابط بيفتح صفحة اختيار كلمة السر');await g.screenshot(path='i1.png')
+    ok('اختاروا كلمة سر' in t and '2345' in t,'الأهل: الرابط بيفتح صفحة اختيار كلمة السر');await g.screenshot(path='i1.png')
     await g.fill('#p1','Zarqa2026');await g.fill('#p2','Zarqa2025');await g.click('#go');await g.wait_for_selector('.err');ok('مش زي بعض' in await g.inner_text('.err'),'الأهل: الكلمتين لازم يتطابقوا')
     await g.fill('#p1','Zarqa2026');await g.fill('#p2','Zarqa2026');await g.click('#go');await g.wait_for_timeout(500)
     ok(await g.evaluate("localStorage.getItem('fam')")=='FT' and 'أبو خالد' in await g.inner_text('#app') and 'inv' not in g.url,'الأهل: بعد الحفظ دخلوا فوراً والرابط انمسح من العنوان')

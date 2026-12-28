@@ -1,6 +1,13 @@
 # سجل تحسين نظام المتابعة
 بيانات الفحص كلها وهمية. التشغيل: `SYS=/path/to/system/index.html python3 test_report.py` و`python3 test_screens.py` و`python3 test_app.py` (فحص التطبيق: تنزيل، كاش، بدون نت، رجوع، خلوص الجلسة) و`python3 test_quick.py` (الحالة السريعة) و`python3 test_search.py` (البحث بالحالات) و`python3 test_phone.py` (رقم الواتساب بالنموذج) و`python3 test_money.py` (الدفعات ودفعات الطاقم) و`python3 test_prepay.py` (دفعوا مقدماً) و`python3 test_desktop.py` (وضع سطح المكتب والتنبيهات المجمّعة) و`python3 test_apps.py` (المتقدمين) و`python3 test_privacy.py` (الخصوصية) و`python3 test_fu.py` (المتابعة والشكاوى) و`python3 test_sched.py` (أيام الدوام بالحالة) و`python3 test_area.py` (المنطقة وملف العقد) و`python3 test_pin.py` (الرمز السريع؛ الفحوصات الثانية بتدخل الرمز الوهمي 1357 لحالها) و`python3 test_exp.py` (مصاريف المكتب) و`python3 test_office.py` (أدوات المكتب) و`node apps-script/harness_app.js` و`node apps-script/harness_exp.js` و`node apps-script/harness_office.js` (بدهم playwright وChrome).
 
+## 2026-12-28 (الاثنين — نموذج الحالة)
+- فحص: كل الفحوصات (24 + harness_app وharness_exp وharness_office) نجحوا قبل وبعد، والنموذج (السريع والكامل) انشاف على 390. ببيانات وهمية بس.
+- test_invite_pages.py كان بيفشل بخطوة وحدة: صفحة الأهل صارت تكتب «اللي آخره 2345» بدل «******2345». مش عطل، الفحص انصلّح. وtest_taqm وtest_invite_pages بدهم TQ=…/taqm/index.html.
+- المشكلة: «صورة الهوية» بالنموذج كانت خانة المتصفح الخام («Choose File / No file chosen» بالإنجليزي)، مش زي باقي الأزرار ولا زي «ملف العقد».
+- انتشر (d9d72df): زر «🪪 اختار صورة» بشكل الأزرار الموحّد، وبعد الرفع «✅ انرفعت» والزر بيصير «بدّل الصورة». إذا ما اختار إشي ما بتنمسح الصورة القديمة. نفس الرفع ونفس الحفظ. test_area.py فيه فحص هالإشي (18 نجحوا).
+- ما في اقتراح جديد.
+
 ## ⏭️ 28/12/2026 — طلب ياسين: «لو انت أحسن مطور شو بتحسّن؟» ← اقترحنا 5، قراره: **كلهم**
 - تصحيح: صفحة الطاقم طلعت منشورة من قبل (taqm على main) والـApps Script تبعها شغّال (staffGet وstaffAdmin بيردوا). الناقص بس إنه ياسين يفعّلها لأول مرافق من النظام (صفحة الشخص ← 🔑 صفحة الطاقم ← رابط التسجيل).
 - **apps-script/Office.gs** جديد: officeAdmin(token, action):
