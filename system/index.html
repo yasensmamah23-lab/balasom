@@ -473,9 +473,9 @@ async function viewDash() {
   const conv = {}; d.bySourceConv.forEach(x => conv[x.k] = x.n);
   $('#app').innerHTML = `
     <h2>أهلاً ${esc(S.boot.me.name.split(' ')[0])} 🤍</h2>
-    <h3>التنبيهات (${d.alerts.length})</h3>${al}
+    <h3>التنبيهات (${d.alerts.length})</h3><div id="missBox"></div>${al}
     <div class="card"><h3 style="margin-top:0">الحالات الشغّالة</h3>${d.active.length ? d.active.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.svc)} — ${esc(c.staffName || 'بدون طاقم')} — ${esc(endLbl(c.endDate))}</div></div><button class="btn wa sm" style="flex-shrink:0" data-q="${esc(c.id)}">تقرير اليوم</button></div>`).join('') : '<div class="mut">ما في حالات شغّالة</div>'}</div>
-    <h3>أرقام شهر ${esc(d.month)}</h3>
+    <div class="row" style="margin:16px 0 8px"><h3 class="grow" style="margin:0">أرقام شهر ${esc(d.month)}</h3><button class="btn ghost sm" id="msum">📊 ملخص الشهر</button></div>
     <div class="kpis">
       <div class="kpi navy"><div class="v">${d.activeCount}</div><div class="l">حالات شغّالة</div></div>
       <div class="kpi green"><div class="v">${d.availStaff.length}</div><div class="l">طاقم متاح</div></div>
@@ -496,10 +496,29 @@ async function viewDash() {
   $('#app').querySelectorAll('[data-s]:not([data-c])').forEach(e => e.onclick = () => go('staffOne', e.dataset.s));
   $('#app').querySelectorAll('[data-q]').forEach(b => b.onclick = e => { e.stopPropagation(); quickDaily(b.dataset.q, b) });
   $('#expK').onclick = () => go('exp', today().slice(0, 7));
-  expCall('list', { month: today().slice(0, 7) }).then(x => { if (k !== S.k || !$('#expV')) return; $('#expV').textContent = fmt(x.total); $('#expN').textContent = 'صافي الشهر ' + fmt(n(d.profit) - n(x.total)) })
+  let expT = null;
+  $('#msum').onclick = () => waMsg('ملخص شهر ' + d.month, '', monthSummary(d, expT));
+  if (new Date().getHours() >= MISS_HOUR) officeCall('missing').then(x => {
+    if (k !== S.k || !$('#missBox')) return;
+    const l = x.cases.filter(c => !offDay(c, today())); if (!l.length) return;
+    $('#missBox').innerHTML = `<div class="agrp"><div class="alert gold" data-g="1"><span>🩺</span><span>تقرير اليوم لسا ما وصل</span><span class="cnt">${l.length}</span><span class="arr">▾</span></div><div class="sub">${l.map(c => `<div class="alert gold" data-mq="${esc(c.id)}"><span>⏰</span><span>${esc(c.ptName || c.id)} — اكبس عشان تذكّر الطاقم</span></div>`).join('')}</div></div>`;
+    $('#missBox [data-g]').onclick = e => e.currentTarget.parentElement.classList.toggle('open');
+    $('#missBox').querySelectorAll('[data-mq]').forEach(b => b.onclick = () => quickDaily(b.dataset.mq, b.lastElementChild));
+  }).catch(() => { });
+  expCall('list', { month: today().slice(0, 7) }).then(x => { if (k !== S.k || !$('#expV')) return; expT = n(x.total); $('#expV').textContent = fmt(x.total); $('#expN').textContent = 'صافي الشهر ' + fmt(n(d.profit) - n(x.total)) })
     .catch(e => { if (k !== S.k || !$('#expV')) return; $('#expV').textContent = '—'; if (expSoon(e)) $('#expN').textContent = 'ناقصها خطوة' });
 }
 
+const MISS_HOUR = 20;   // من الساعة 8 المسا بيطلع تنبيه التقارير اللي ما وصلت
+/* ملخص الشهر: للمكتب بس (ياسين ومهند)، مش للأهل ولا للطاقم */
+function monthSummary(d, exp) {
+  const L = [`📊 ملخص شهر ${d.month} — بلسم الشفاء`, `(لحد ${dayName(today())})`, '',
+    `حالات شغّالة: ${d.activeCount}`, `دخل الشهر: ${fmt(d.income)} د.أ`, `ربح حالات الشهر: ${fmt(d.profit)} د.أ`];
+  if (exp != null) L.push(`مصاريف المكتب: ${fmt(exp)} د.أ`, `صافي الشهر: ${fmt(n(d.profit) - exp)} د.أ`);
+  L.push('', `ديون على الأهالي: ${fmt(d.debts)} د.أ`, `مستحقات للطاقم: ${fmt(d.staffDue)} د.أ`, `استفسارات ← حجوزات: ${d.leads} ← ${d.converted} (${d.conv}%)`);
+  if (d.satisfaction != null) L.push(`متوسط الرضا: ${d.satisfaction}/5 (${d.ratingsCount} تقييم)`);
+  return L.join('\n');
+}
 /* ============ مصاريف المكتب (دعاية، نقل، وغيره) ============ */
 // مصاريف عامة مش لحالة معيّنة. صافي الشهر = ربح حالات الشهر − المصاريف. الحذف ما بيمسح من الشيت
 function expCall(action, p) {
@@ -512,6 +531,17 @@ function expCall(action, p) {
     }).withFailureHandler(e => rej(e)).expAdmin(S.token, action, p || {});
   })
 }
+function officeCall(action, p) {
+  return new Promise((res, rej) => {
+    if (!window.google || !google.script) return rej(new Error('افتح النظام من رابطه'));
+    google.script.run.withSuccessHandler(r => {
+      if (r && r.ok) return res(r.data);
+      if (r && r.auth) { logoutLocal(); return rej(new Error(r.error)) }
+      rej(new Error(r ? r.error : 'خطأ'))
+    }).withFailureHandler(e => rej(e)).officeAdmin(S.token, action, p || {});
+  })
+}
+const ofSoon = e => /officeAdmin|not (a )?function|not defined|غير معروف|unknown/i.test(String(e && e.message || e || ''));
 const expSoon = e => /expAdmin|not (a )?function|not defined|غير معروف|unknown|ما لقينا/i.test(String(e && e.message || e || ''));
 const MONTHS_AR = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const EXP_CATS = ['📣 دعاية وإعلان', '🚗 نقل ومواصلات'];
@@ -820,6 +850,7 @@ async function viewCase(id) {
   let d; try { d = await call('getCase', { id }) } catch (e) { return viewErr(e, k) }
   if (k !== S.k) return;
   CUR = d; renderCase();
+  syncSent(d.c).then(() => { if (k === S.k && S.caseTab === 'rep' && CUR === d) tabRep() });
 }
 function staffById(id) { return (CUR.staff || []).find(s => s.id === id) || {} }
 function renderCase() {
@@ -867,16 +898,18 @@ function reportFlags(r, c) {
 }
 const dayName = d => { const p = String(d || '').split('-').map(Number); return p.length === 3 ? ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + ' ' + p[2] + '/' + p[1] : '' };
 const sentKey = (c, r) => 'sent:' + c.id + ':' + (r._row || r._date);
+/* العلامات من الشيت (اللي بعته مهند بيبيّن عند ياسين وبالعكس) */
+const syncSent = c => officeCall('sentList', { caseId: c.id }).then(l => { try { l.forEach(x => localStorage.setItem('sent:' + c.id + ':' + x, '1')) } catch (e) { } }).catch(() => { });
 const wasSent = (c, r) => { try { return !!localStorage.getItem(sentKey(c, r)) } catch (e) { return false } };
 function sendDaily(r, done) {
   const { c } = CUR;
-  waMsg('تقرير ' + dayName(r._date) + ' للأهل', c.reqPhone, MSG.daily(r), reportFlags(r, c), () => { try { localStorage.setItem(sentKey(c, r), '1') } catch (e) { } if (done) done() });
+  waMsg('تقرير ' + dayName(r._date) + ' للأهل', c.reqPhone, MSG.daily(r), reportFlags(r, c), () => { try { localStorage.setItem(sentKey(c, r), '1') } catch (e) { } officeCall('sentSet', { caseId: c.id, key: String(r._row || r._date) }).catch(() => { }); if (done) done() });
 }
 /* من الرئيسية بكبسة وحدة: إذا وصل تقرير اليوم بيفتح رسالة الأهل، وإذا لأ بيذكّر الطاقم */
 async function quickDaily(id, btn) {
   const old = btn.textContent; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
   try {
-    CUR = await act(() => call('getCase', { id }));
+    CUR = await act(() => call('getCase', { id })); await syncSent(CUR.c);
     const r = CUR.reports.find(x => x._date === today()) || CUR.reports.find(x => x._date === addDays(today(), -1) && !wasSent(CUR.c, x)), s = staffById(CUR.c.staffId);
     if (r) sendDaily(r, () => { btn.textContent = 'انفتح ✓' });
     else { const w = offDay(CUR.c, today()), dn = dayName(today()).split(' ')[0];
@@ -1573,6 +1606,7 @@ async function viewSettings() {
     </fieldset>
     <fieldset><legend>المستخدمين</legend><div id="ul" class="mut">…</div><button class="btn ghost sm" style="margin-top:8px" id="uadd">+ مستخدم (مثلاً مهند)</button></fieldset>
     <fieldset><legend>حسابي</legend><label>كلمة السر الحالية</label><input id="op" type="password"><label>الجديدة</label><input id="np" type="password"><button class="btn ghost full" style="margin-top:10px" id="cp">تغيير كلمة السر</button></fieldset>
+    <fieldset><legend>نسخة احتياطية للشيت</legend><div id="bkI" class="mut">…</div><button class="btn ghost sm" style="margin-top:8px" id="bkN" hidden>اعمل نسخة هلأ</button></fieldset>
     <fieldset><legend>روابط</legend><div class="btns">
       <a class="btn ghost sm" target="_blank" href="${esc(st.sheetUrl)}">شيت البيانات ↗</a>
       <a class="btn ghost sm" target="_blank" href="${esc(st.nurseFormUrl)}">فورم الممرض ↗</a>
@@ -1580,6 +1614,9 @@ async function viewSettings() {
       <button class="btn ghost sm" id="dg">ابعت الملخص اليومي هلأ</button></div></fieldset>
     <button class="btn red full" id="lo">تسجيل خروج</button>`;
   installBox();
+  const bkShow = i => { if (!$('#bkI')) return; $('#bkI').innerHTML = (i.on ? '✅ بتنعمل لحالها كل جمعة الساعة 3 الفجر.' : '⚠️ النسخة الأسبوعية لسا مش شغّالة (ناقصها خطوة من اللابتوب).') + '<br>' + (i.last ? 'آخر نسخة: ' + esc(dayName(i.last.slice(0, 10))) + ' — عندك ' + i.count + ' نسخ بمجلد «نسخ احتياطية» بدرايف.' : 'لسا ما في ولا نسخة.'); $('#bkN').hidden = false };
+  officeCall('backupInfo').then(bkShow).catch(e => { if ($('#bkI')) $('#bkI').textContent = ofSoon(e) ? '⚙️ جاهزة، بس ناقصها خطوة على الـApps Script (من اللابتوب).' : errTxt(e) });
+  $('#bkN').onclick = async () => { $('#bkN').disabled = true; try { bkShow(await act(() => officeCall('backupNow'), 'انعملت نسخة ✅')) } catch (e) { } if ($('#bkN')) $('#bkN').disabled = false };
   $('#ssave').onclick = async () => {
     const s = { prices: JSON.parse(JSON.stringify(st.prices)), pay: JSON.parse(JSON.stringify(st.pay)) };
     $('#app').querySelectorAll('[data-g]').forEach(e => { const [k, t, h, i] = e.dataset.g.split('|'); s[k][t] = s[k][t] || {}; s[k][t][h] = s[k][t][h] || [0, 0, 0]; s[k][t][h][+i] = n(e.value) });
