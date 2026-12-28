@@ -665,7 +665,7 @@ async function openCaseForm(existing) {
       <label>اسم الشارع</label><input id="aSt" autocomplete="off"></div>
     ${F('ptLocation', 'رابط الموقع (لوكيشن)', 'url')}
     ${T('ptAddress', 'العنوان بالتفصيل')}${T('homeNotes', 'ملاحظات البيت (طابق، مصعد، مين موجود، طلبات خاصة)')}
-    <label>صورة الهوية</label><div class="row"><input type="file" id="idf" accept="image/*,application/pdf" class="grow"><span id="idok" class="mut">${c.ptIdFile ? '✅ مرفوعة' : ''}</span></div>
+    <label>صورة الهوية</label><input type="file" id="idf" accept="image/*,application/pdf" style="display:none"><button type="button" class="btn ghost full" id="idpick">🪪 ${c.ptIdFile ? 'بدّل الصورة' : 'اختار صورة'}</button><span id="idok" class="mut">${c.ptIdFile ? '✅ مرفوعة' : ''}</span>
   </fieldset>
   <fieldset><legend>الخدمة والتكلفة</legend>
     <label>نوع الخدمة</label><div class="seg" id="seg">${['companion', 'nurse', 'visit'].map(k => `<button type="button" data-t="${k}" class="${c.serviceType === k ? 'on' : ''}">${k === 'visit' ? 'زيارة مفردة' : SVC[k]}</button>`).join('')}</div>
@@ -817,7 +817,8 @@ async function openCaseForm(existing) {
     gv.onchange = () => { lst(); put() }; hy.oninput = sv.oninput = put; lst() }
   $('#cpick').onclick = () => $('#cfile').click();
   $('#cfile').onchange = async e => { try { const id = await uploadInput(e.target); if (id) { setv('contractLink', id); $('#cok').textContent = '✅ انرفع' } } catch (er) { } };
-  $('#idf').onchange = async e => { try { c.ptIdFile = await uploadInput(e.target); $('#idok').textContent = '✅ مرفوعة' } catch (er) { } };
+  $('#idpick').onclick = () => $('#idf').click();
+  $('#idf').onchange = async e => { try { const id = await uploadInput(e.target); if (id) { c.ptIdFile = id; $('#idok').textContent = '✅ انرفعت'; $('#idpick').textContent = '🪪 بدّل الصورة' } } catch (er) { } };
   $('#cancel').onclick = () => up();
   $('#save').onclick = async () => {
     const data = Object.assign({}, c);
