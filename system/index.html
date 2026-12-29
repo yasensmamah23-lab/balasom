@@ -161,6 +161,8 @@ html.veiled #veil{display:flex}
 #lock .pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;direction:ltr}
 #lock .pad button{height:72px;border-radius:50%;border:1px solid var(--line);background:#fff;font:inherit;font-size:26px;color:var(--navy)}
 #lock .pad button.x{border:0;background:transparent;font-size:14px;color:var(--mut)}
+#rf.on{animation:rfs 1s linear infinite}@keyframes rfs{to{transform:rotate(360deg)}}
+#app.old button:not(.tab):not([onclick]),#app.old a{opacity:.55}
 #lock .forgot{border:0;background:transparent;color:var(--navy);font:inherit;font-size:14px;text-decoration:underline;min-height:42px}
 </style>
 </head>
@@ -169,7 +171,7 @@ html.veiled #veil{display:flex}
   <img src="../assets/emblem-96.png" alt="">
   <div class="t">بلسم الشفاء<small>نظام متابعة المرضى</small></div>
   <div class="sp"></div>
-  <button onclick="go('dash')">⟳</button>
+  <button id="rf" onclick="go('dash')">⟳</button>
 </header>
 <main id="app"><div class="loading"><span class="spin"></span></div></main>
 <button class="fab" id="fab" style="display:none" onclick="go('form')">+</button>
@@ -225,15 +227,65 @@ const SVC = { companion: 'مرافق', nurse: 'ممرض', visit: 'زيارة' };
 function toast(t, err) { const d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), err ? 4500 : 2600) }
 
 function call(action, payload) {
+  const tok = S.token, write = !/^(get|list)/.test(action);
+  if (write) memClear();
   return new Promise((res, rej) => {
     if (!window.google || !google.script) return rej(new Error('افتح النظام من رابطه'));
     google.script.run.withSuccessHandler(r => {
+      if (write) memClear();
       if (r && r.ok) return res(r.data);
-      if (r && r.auth) { logoutLocal(); return rej(new Error(r.error)) }
+      if (r && r.auth) { if (S.token === tok) logoutLocal(); return rej(new Error(r.error)) }
       rej(new Error(r ? r.error : 'خطأ'))
-    }).withFailureHandler(e => rej(e)).api(S.token, action, payload || {});
+    }).withFailureHandler(e => { if (write) memClear(); rej(e) }).api(tok, action, payload || {});
   })
 }
+/* ===== شاشات سريعة (29/12/2026) =====
+   اللي انفتح قبل بيطلع فوراً من الذاكرة، وبيتحدّث لحاله بالخلفية (السهم ⟳ فوق بيلف).
+   بالذاكرة بس: ما في إشي بينكتب على الجهاز، وبتنمسح مع الخروج أو تسكير الصفحة.
+   أي حفظ أو حذف بيمسحها كلها (EPOCH)، عشان ما يطلع رقم قديم بعد التعديل، ولا ينخزن جواب انطلب قبل الحفظ. */
+const MEM = new Map(), INFL = new Map(), MEM_AGE = 10 * 60000;
+let EPOCH = 0, BUSY = 0;
+function memClear() { EPOCH++; MEM.clear(); INFL.clear() }
+const memKey = (a, p) => a + JSON.stringify(p || {});
+const memGet = key => { const h = MEM.get(key); return h && Date.now() - h.at < MEM_AGE ? h : null };
+function memFetch(action, payload) {
+  const key = memKey(action, payload), ep = EPOCH;
+  if (INFL.has(key)) return INFL.get(key);
+  const p = call(action, payload).then(d => { const h = { at: Date.now(), raw: JSON.stringify(d === undefined ? null : d) }; if (ep === EPOCH) MEM.set(key, h); return h })
+    .finally(() => { if (INFL.get(key) === p) INFL.delete(key) });
+  INFL.set(key, p); return p;
+}
+const spinTop = n => { BUSY += n; const b = $('#rf'); if (b) b.classList.toggle('on', BUSY > 0) };
+/* ما بنبدّل الشاشة وهو فاتح نافذة أو عم يكتب: بنستنى لحد ما يخلص */
+async function quiet(k) { while (k === S.k && (document.querySelector('.modal-bg') || (document.activeElement && document.activeElement.closest('#app input,#app textarea,#app select')))) await new Promise(r => setTimeout(r, 300)) }
+/* lock: بشاشة الحالة والشخص، أزرار التعديل بتستنى المعلومات الجديدة عشان ما يغطي على تعديل الثاني */
+async function screen(action, payload, paint, lock) {
+  const k = S.k, app = $('#app'), old = memGet(memKey(action, payload)), y0 = S.y || 0;
+  const first = () => { if (y0) window.scrollTo(0, y0); S.y = 0 };
+  if (old) { app.classList.toggle('old', !!lock); paint(JSON.parse(old.raw)); first(); if (old.now) { old.now = 0; app.classList.remove('old'); return true } } else loading();   // now: لسا واصلة مع الدخول
+  for (;;) {
+    const ep = EPOCH; let h;
+    if (old) spinTop(1);
+    try { h = await memFetch(action, payload) } catch (e) {
+      if (k !== S.k || !S.token) return false;
+      if (old && !lock) { S.miss = k; toast('ما قدرنا نحدّث، هاي آخر معلومات وصلت', true); return false }
+      app.classList.remove('old'); viewErr(e, k); return false;
+    } finally { if (old) spinTop(-1) }
+    if (k !== S.k) return false;
+    if (ep !== EPOCH) continue;   // انحفظ إشي بهالأثناء: بنطلبها من جديد
+    if (!old) { paint(JSON.parse(h.raw)); first(); return true }
+    if (h.raw !== old.raw) {
+      await quiet(k); if (k !== S.k) return false;
+      if (ep !== EPOCH) continue;
+      const y = window.scrollY; app.classList.remove('old'); paint(JSON.parse(h.raw)); window.scrollTo(0, y);
+    }
+    app.classList.remove('old'); return true;
+  }
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('#app.old') || !e.target.closest('button:not(.tab):not([onclick]),a')) return;
+  e.preventDefault(); e.stopPropagation(); toast('ثانية، بنجيب آخر معلومات…');
+}, true);
 /* رسالة الخطأ دايماً بالعربي */
 const errTxt = e => { const m = String((e && e.message) || e || ''); return /[\u0600-\u06FF]/.test(m) ? m : 'صار خلل بسيط. اكبس زر التحديث فوق وجرّب كمان مرة' };
 /* خطأ بفتح شاشة: رسالة وزر. إذا خلصت الجلسة بتضل شاشة الدخول */
@@ -383,7 +435,7 @@ document.addEventListener('visibilitychange', () => {
   if (PIN_HID && Date.now() - PIN_HID > PIN_AWAY && S.token && pinGet() && PIN_OK && !document.getElementById('lock')) { PIN_OK = false; pinScreen('ask') }
   PIN_HID = 0;
 });
-function logoutLocal() { S.token = null; S.boot = null; S.dirty = false; S.k = (S.k || 0) + 1; document.querySelectorAll('.modal-bg').forEach(m => m.remove()); try { localStorage.removeItem('bt') } catch (e) { } showLogin() }
+function logoutLocal() { memClear(); S.token = null; S.boot = null; S.dirty = false; S.k = (S.k || 0) + 1; document.querySelectorAll('.modal-bg').forEach(m => m.remove()); try { localStorage.removeItem('bt') } catch (e) { } showLogin() }
 function showLogin() {
   $('#hdr').style.display = 'none'; $('#nav').style.display = 'none'; $('#fab').style.display = 'none';
   $('#app').innerHTML = `<div class="login card">
@@ -405,6 +457,7 @@ function showLogin() {
 async function start() {
   if (!S.token) return showLogin();
   if (!PIN_OK && !(await pinScreen(pinGet() ? 'ask' : 'set'))) return;
+  if (S.token) memFetch('getDashboard').then(h => { h.now = 1 }).catch(() => { });   // مع بيانات الدخول بنفس الوقت، مش وراها
   try { S.boot = await call('getBoot') } catch (e) { return viewErr(e, S.k) }
   $('#hdr').style.display = ''; $('#nav').style.display = ''; $('#fab').style.display = '';
   navReset(); render();
@@ -448,9 +501,9 @@ async function render(y) {
   const { v, arg } = SCR[LV - 1], k = S.k = (S.k || 0) + 1;
   S.view = v; $('#fab').style.display = S.token && (v === 'dash' || v === 'cases') ? '' : 'none';
   document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v || ((v === 'case' || v === 'form') && b.dataset.v === 'cases') || ((v === 'staffOne' || v === 'apps') && b.dataset.v === 'staff') || (v === 'exp' && b.dataset.v === 'dash')));
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); S.y = y || 0; $('#app').classList.remove('old');
   await ({ dash: viewDash, cases: viewCases, case: viewCase, form: openCaseForm, staff: viewStaff, staffOne: viewStaffOne, apps: viewApps, exp: viewExp, settings: viewSettings })[v](arg);
-  if (y && k === S.k) window.scrollTo(0, y);
+  if (S.y && k === S.k) window.scrollTo(0, S.y);
 }
 function loading() { $('#app').innerHTML = '<div class="loading"><span class="spin"></span></div>' }
 
@@ -458,9 +511,33 @@ function loading() { $('#app').innerHTML = '<div class="loading"><span class="sp
 /* نهاية الحالة بكلام واضح: اليوم، بكرا، أو اليوم والتاريخ */
 const endLbl = d => !d ? 'بدون تاريخ نهاية' : d === today() ? 'بتخلص اليوم' : d === addDays(today(), 1) ? 'بتخلص بكرا' : d < today() ? 'خلصت ' + dayName(d) : 'لحد ' + dayName(d);
 async function viewDash() {
-  const k = S.k; loading();
-  let d; try { d = await call('getDashboard') } catch (e) { return viewErr(e, k) }
-  if (k !== S.k) return;
+  const k = S.k, mon = today().slice(0, 7), eKey = 'exp' + mon, eOld = memGet(eKey);
+  let d = null, expT = eOld ? n(eOld.raw) : null, expErr = null, miss = null;
+  const showExp = () => {
+    if (k !== S.k || !d || !$('#expV')) return;
+    if (expT !== null) { $('#expV').textContent = fmt(expT); $('#expN').textContent = 'صافي الشهر ' + fmt(n(d.profit) - expT) }
+    else if (expErr) { $('#expV').textContent = '—'; if (expSoon(expErr)) $('#expN').textContent = 'ناقصها خطوة' }
+  };
+  const showMiss = () => {
+    if (k !== S.k || !miss || !$('#missBox')) return;
+    const l = miss.cases.filter(c => !offDay(c, today())); if (!l.length) return;
+    $('#missBox').innerHTML = `<div class="agrp"><div class="alert gold" data-g="1"><span>🩺</span><span>تقرير اليوم لسا ما وصل</span><span class="cnt">${l.length}</span><span class="arr">▾</span></div><div class="sub">${l.map(c => `<div class="alert gold" data-mq="${esc(c.id)}"><span>⏰</span><span>${esc(c.ptName || c.id)} — اكبس عشان تذكّر الطاقم</span></div>`).join('')}</div></div>`;
+    $('#missBox [data-g]').onclick = e => e.currentTarget.parentElement.classList.toggle('open');
+    $('#missBox').querySelectorAll('[data-mq]').forEach(b => b.onclick = () => quickDaily(b.dataset.mq, b.lastElementChild));
+  };
+  const ep = EPOCH;
+  expCall('list', { month: mon }).then(x => { expT = n(x.total); if (ep === EPOCH) MEM.set(eKey, { at: Date.now(), raw: String(expT) }); showExp() }).catch(e => { expErr = e; showExp() });
+  if (new Date().getHours() >= MISS_HOUR) officeCall('missing').then(x => { miss = x; showMiss() }).catch(() => { });
+  const gName = g => (g.querySelector('[data-g] span:nth-child(2)') || {}).textContent;
+  const ok = await screen('getDashboard', {}, x => {
+    const open = [...document.querySelectorAll('#app .agrp.open')].map(gName);   // المجموعات المفتوحة بتضل مفتوحة
+    d = x; paintDash(d, () => expT); showExp(); showMiss();
+    document.querySelectorAll('#app .agrp').forEach(g => { if (open.includes(gName(g))) g.classList.add('open') });
+  });
+  // بعد الرئيسية: الحالات والطاقم بيجهزوا بالخلفية، عشان أول فتحة إلهم تكون فورية
+  if (ok && k === S.k) for (const a of ['listCases', 'listStaff']) if (!memGet(memKey(a))) await memFetch(a).catch(() => { });
+}
+function paintDash(d, expNow) {
   const ic = { pay: '💰', renew: '🔁', staff: '👤', contract: '📄', call: '📞', payout: '💵', license: '🪪', complaint: '⚠️', report: '🩺' };
   const one = a => `<div class="alert ${a.level}" data-c="${esc(a.caseId || '')}" data-s="${esc(a.staffId || '')}"><span>${ic[a.type] || '•'}</span><span>${esc(a.text)}</span></div>`;
   /* التنبيهات مجمّعة: كل نوع سطر واحد بالعدد، وبتكبس عليه بيفتح التفاصيل. الأحمر أول */
@@ -496,17 +573,7 @@ async function viewDash() {
   $('#app').querySelectorAll('[data-s]:not([data-c])').forEach(e => e.onclick = () => go('staffOne', e.dataset.s));
   $('#app').querySelectorAll('[data-q]').forEach(b => b.onclick = e => { e.stopPropagation(); quickDaily(b.dataset.q, b) });
   $('#expK').onclick = () => go('exp', today().slice(0, 7));
-  let expT = null;
-  $('#msum').onclick = () => waMsg('ملخص شهر ' + d.month, '', monthSummary(d, expT));
-  if (new Date().getHours() >= MISS_HOUR) officeCall('missing').then(x => {
-    if (k !== S.k || !$('#missBox')) return;
-    const l = x.cases.filter(c => !offDay(c, today())); if (!l.length) return;
-    $('#missBox').innerHTML = `<div class="agrp"><div class="alert gold" data-g="1"><span>🩺</span><span>تقرير اليوم لسا ما وصل</span><span class="cnt">${l.length}</span><span class="arr">▾</span></div><div class="sub">${l.map(c => `<div class="alert gold" data-mq="${esc(c.id)}"><span>⏰</span><span>${esc(c.ptName || c.id)} — اكبس عشان تذكّر الطاقم</span></div>`).join('')}</div></div>`;
-    $('#missBox [data-g]').onclick = e => e.currentTarget.parentElement.classList.toggle('open');
-    $('#missBox').querySelectorAll('[data-mq]').forEach(b => b.onclick = () => quickDaily(b.dataset.mq, b.lastElementChild));
-  }).catch(() => { });
-  expCall('list', { month: today().slice(0, 7) }).then(x => { if (k !== S.k || !$('#expV')) return; expT = n(x.total); $('#expV').textContent = fmt(x.total); $('#expN').textContent = 'صافي الشهر ' + fmt(n(d.profit) - n(x.total)) })
-    .catch(e => { if (k !== S.k || !$('#expV')) return; $('#expV').textContent = '—'; if (expSoon(e)) $('#expN').textContent = 'ناقصها خطوة' });
+  $('#msum').onclick = () => waMsg('ملخص شهر ' + d.month, '', monthSummary(d, expNow()));
 }
 
 const MISS_HOUR = 20;   // من الساعة 8 المسا بيطلع تنبيه التقارير اللي ما وصلت
@@ -522,6 +589,7 @@ function monthSummary(d, exp) {
 /* ============ مصاريف المكتب (دعاية، نقل، وغيره) ============ */
 // مصاريف عامة مش لحالة معيّنة. صافي الشهر = ربح حالات الشهر − المصاريف. الحذف ما بيمسح من الشيت
 function expCall(action, p) {
+  if (action !== 'list') memClear();
   return new Promise((res, rej) => {
     if (!window.google || !google.script) return rej(new Error('افتح النظام من رابطه'));
     google.script.run.withSuccessHandler(r => {
@@ -603,9 +671,9 @@ function srchNorm(x) {
 }
 function phoneDigits(x) { return srchNorm(x).replace(/\D/g, '').replace(/^00/, '').replace(/^962/, '').replace(/^0/, '') }
 async function viewCases() {
-  const k = S.k; loading();
-  let list; try { list = await call('listCases') } catch (e) { return viewErr(e, k) }
-  if (k !== S.k) return;
+  await screen('listCases', {}, paintCases);
+}
+function paintCases(list) {
   const counts = { 'الكل': list.length }; S.boot.statuses.forEach(s => counts[s] = list.filter(c => c.status === s).length);
   counts['عليها دين'] = list.filter(c => c.remaining > 0.001 && c.status !== 'ملغي' && c.status !== 'استفسار').length;
   const render = () => {
@@ -847,10 +915,9 @@ async function openCaseForm(existing) {
 /* ============ تفاصيل الحالة ============ */
 let CUR = null;
 async function viewCase(id) {
-  const k = S.k; loading();
-  let d; try { d = await call('getCase', { id }) } catch (e) { return viewErr(e, k) }
-  if (k !== S.k) return;
-  CUR = d; renderCase();
+  const k = S.k;
+  if (!await screen('getCase', { id }, x => { CUR = x; renderCase() }, true)) return;
+  const d = CUR;
   syncSent(d.c).then(() => { if (k === S.k && S.caseTab === 'rep' && CUR === d) tabRep() });
 }
 function staffById(id) { return (CUR.staff || []).find(s => s.id === id) || {} }
@@ -1521,9 +1588,9 @@ function tabLog() {
 
 /* ============ الطاقم ============ */
 async function viewStaff() {
-  const k = S.k; loading();
-  let list; try { list = await call('listStaff') } catch (e) { return viewErr(e, k) }
-  if (k !== S.k) return;
+  await screen('listStaff', {}, paintStaff);
+}
+function paintStaff(list) {
   const render = () => {
     const q = (S.sq || '').trim();
     const rows = list.filter(s => S.staffFilter === 'الكل' || (S.staffFilter === 'متاح' ? (!s.busyCase && s.active !== 'لا') : S.staffFilter === 'موقوف' ? s.active === 'لا' : s.type === S.staffFilter))
@@ -1567,9 +1634,10 @@ function staffForm(s) {
   });
 }
 async function viewStaffOne(id) {
-  const k = S.k; loading();
-  let d; try { d = await call('getStaff', { id }) } catch (e) { return viewErr(e, k) }
-  if (k !== S.k) return;
+  await screen('getStaff', { id }, paintStaffOne, true);
+}
+function paintStaffOne(d) {
+  const id = d.s.id;
   const s = d.s; const t = today();
   const lic = s.licenseExpiry ? (s.licenseExpiry < t ? '<span class="pill red">منتهية ' + esc(s.licenseExpiry) + '</span>' : esc(s.licenseExpiry)) : '—';
   $('#app').innerHTML = `<div class="row"><button class="btn ghost sm" onclick="up('staff')">→ الطاقم</button><span class="grow"></span><button class="btn ghost sm" id="ed">تعديل ✎</button></div>
@@ -1664,7 +1732,7 @@ function installBox() {
   };
 }
 if (onSite && 'serviceWorker' in navigator) navigator.serviceWorker.register('/system/sw.js', { scope: '/system/', updateViaCache: 'none' }).catch(() => { });
-addEventListener('online', () => { if (S.token && $('#again')) $('#again').click() });
+addEventListener('online', () => { if (!S.token) return; if ($('#again')) return $('#again').click(); const k = S.k; if (S.miss === k) quiet(k).then(() => { if (k === S.k) render(window.scrollY) }) });
 
 start();
 </script>
