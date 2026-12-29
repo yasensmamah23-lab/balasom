@@ -202,12 +202,21 @@ html.veiled #veil{display:flex}
   addEventListener('DOMContentLoaded', add);
 })();
 const EXEC_URL = 'https://script.google.com/macros/s/AKfycbwlxzCJD5d7GHP_sl1W3-loCWtkiK19V3aIa6IL4xYmAPgOkw_RiBS7lwHPiX-lTbELig/exec';
+const LOST = new Map(), newRid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 if (!(window.google && window.google.script && window.google.script.run)) {
   window.google = { script: { get run() {
     let ok = () => { }, bad = () => { };
     const p = new Proxy({}, { get: (t, k) => k === 'withSuccessHandler' ? (f => { ok = f; return p }) : k === 'withFailureHandler' ? (f => { bad = f; return p }) :
-      ((...args) => fetch(EXEC_URL, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: k, args }) })
-        .then(r => r.json()).then(d => ok(d)).catch(e => bad(new Error(navigator.onLine === false ? 'ما في نت، جرّب بعد شوي' : 'ما في نت أو النظام مش عم برد، جرّب بعد شوي')))) });
+      ((...args) => {
+        /* كل حفظ إله رقم (rid). إذا ضاع الجواب وانكبس حفظ كمان مرة، بينبعت نفس الرقم والسيرفر ما بيسجّل مرتين */
+        const w = ['api', 'expAdmin'].includes(k) && !/^(get|list)/.test(args[1]), key = w ? JSON.stringify([k, args]) : '';
+        const old = w && LOST.get(key), rid = !w ? undefined : old && Date.now() - old.at < 5 * 3600000 ? old.rid : newRid();
+        fetch(EXEC_URL, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: k, args, rid }) })
+          .then(r => r.json()).then(d => { if (w) { if (d && d.pending) LOST.set(key, { rid, at: Date.now() }); else LOST.delete(key) } return d }, e => {
+            if (w) LOST.set(key, { rid, at: Date.now() });
+            throw new Error(w ? 'ما وصلنا تأكيد إنه انحفظ. اكبس كمان مرة بدون ما تغيّر إشي، وما بتنسجّل مرتين.' : navigator.onLine === false ? 'ما في نت، جرّب بعد شوي' : 'ما في نت أو النظام مش عم برد، جرّب بعد شوي');
+          }).then(d => ok(d), e => bad(e));
+      }) });
     return p;
   } } };
 }
@@ -321,15 +330,23 @@ function phoneProblem(p) {
   if (/^0/.test(d) || d.length < 10 || d.length > 15) return 'إذا الرقم برّا الأردن، اكتبه مع رمز الدولة (مثلاً +971…)';
   return '';
 }
+/* phone = null: رسالة بتختار إنت لمين (ملخص الشهر). غير هيك: بدون رقم ما بيفتح الواتساب (قرار 29/12) */
 function waMsg(title, phone, text, warn, onGo) {
+  const free = phone === null;
   modal(`<h3>${esc(title)}</h3>${warn && warn.length ? `<div class="alert red" style="cursor:default"><span>⚠️</span><span><b>احكي مع الأهل تلفون قبل ما تبعت الرسالة.</b><br>بالتقرير: ${warn.map(esc).join('، ')}</span></div>` : ''}
-    <label>الرقم</label><input id="wp" value="${esc(phone || '')}" inputmode="tel">
+    <label>الرقم</label><input id="wp" value="${esc(phone || '')}" inputmode="tel"><div class="hint" id="wh"></div>
     <label>الرسالة (بتقدر تعدّلها)</label><textarea id="wt" style="min-height:200px">${esc(text)}</textarea>
     <div class="btns" style="margin-top:10px"><a class="btn wa" id="wgo" target="_blank" rel="noopener">فتح بالواتساب ↗</a>
     <button class="btn ghost" id="wcp">نسخ النص</button></div>`, (m, close) => {
-    const upd = () => { m.querySelector('#wgo').href = 'https://wa.me/' + waNum(m.querySelector('#wp').value) + '?text=' + encodeURIComponent(m.querySelector('#wt').value) };
+    const no = () => !free && waNum(m.querySelector('#wp').value).length < 10;
+    const upd = () => {
+      const v = m.querySelector('#wp').value, go = m.querySelector('#wgo'), bad = no();
+      if (bad) go.removeAttribute('href'); else go.href = 'https://wa.me/' + waNum(v) + '?text=' + encodeURIComponent(m.querySelector('#wt').value);
+      go.style.opacity = bad ? .45 : '';
+      m.querySelector('#wh').textContent = bad ? (String(v).trim() ? '🔒 الرقم ناقص. كمّله عشان تفتح الواتساب.' : '🔒 ما في رقم محفوظ. اكتبه هون، وعبّيه بالملف عشان المرة الجاية.') : !free && phoneProblem(v) ? '⚠️ ' + phoneProblem(v) : '';
+    };
     m.querySelector('#wp').oninput = upd; m.querySelector('#wt').oninput = upd; upd();
-    m.querySelector('#wgo').addEventListener('click', () => { if (onGo) onGo() });
+    m.querySelector('#wgo').addEventListener('click', e => { if (no()) { e.preventDefault(); return toast('اكتب الرقم أول', true) } if (onGo) onGo() });
     m.querySelector('#wcp').onclick = () => { const t = m.querySelector('#wt'); t.select(); try { document.execCommand('copy'); toast('انسخ ✅') } catch (e) { } };
   });
 }
@@ -345,12 +362,14 @@ async function fileToB64(file, maxW) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return { b64: c.toDataURL('image/jpeg', .82).split(',')[1], mime: 'image/jpeg', name: (file.name || 'img').replace(/\.\w+$/, '') + '.jpg' };
 }
+const UPS = new WeakMap();   // نفس الملف ما بينرفع مرتين إذا انعاد الحفظ
 async function uploadInput(inp) {
   const f = inp.files && inp.files[0]; if (!f) return '';
+  if (UPS.has(f)) return UPS.get(f);
   toast('عم برفع الملف…');
   const d = await fileToB64(f);
   const r = await act(() => call('uploadFile', d));
-  return r.id;
+  UPS.set(f, r.id); return r.id;
 }
 async function viewFile(id) {
   if (!id) return;
@@ -573,7 +592,7 @@ function paintDash(d, expNow) {
   $('#app').querySelectorAll('[data-s]:not([data-c])').forEach(e => e.onclick = () => go('staffOne', e.dataset.s));
   $('#app').querySelectorAll('[data-q]').forEach(b => b.onclick = e => { e.stopPropagation(); quickDaily(b.dataset.q, b) });
   $('#expK').onclick = () => go('exp', today().slice(0, 7));
-  $('#msum').onclick = () => waMsg('ملخص شهر ' + d.month, '', monthSummary(d, expNow()));
+  $('#msum').onclick = () => waMsg('ملخص شهر ' + d.month, null, monthSummary(d, expNow()));
 }
 
 const MISS_HOUR = 20;   // من الساعة 8 المسا بيطلع تنبيه التقارير اللي ما وصلت
@@ -1179,7 +1198,7 @@ async function tqBox(s) {
 }
 function tqSetup(s, f) {
   modal(`<h3>🔑 دخول ${esc(s.name || '')}</h3>
-    <label>رقم موبايله</label><input id="tph" type="tel" inputmode="numeric" dir="ltr" value="${esc((f && f.phone) || s.phone || '')}">
+    <label>رقم موبايله (من ملفه)</label><input id="tph" type="tel" dir="ltr" readonly value="${esc(s.phone || '')}"><div class="hint">${s.phone ? 'تأكد إنه رقمه هو. إذا غلط، صلّحه من «تعديل ✎» بصفحته.' : '🔒 ما في رقم بملفه. عبّيه من «تعديل ✎».'}</div>
     <div class="mut" style="margin-top:6px">بنبعتله على الواتساب رابط، بيفتحه وبيختار رمزه بنفسه (6 أرقام). الرابط بيشتغل مرة وحدة وبيخلص بعد 48 ساعة.</div><div id="terr"></div>
     <button class="btn wa full" style="margin-top:14px" id="tgo">ابعتله رابط التسجيل بالواتساب</button>`, (m, close) => {
     const err = t => { m.querySelector('#terr').innerHTML = '<div class="alert red" style="cursor:default;margin-top:10px">' + esc(t) + '</div>' };
@@ -1628,7 +1647,7 @@ function staffForm(s) {
       try {
         if (m.querySelector('#sid').files[0]) d.idFile = await uploadInput(m.querySelector('#sid'));
         if (m.querySelector('#slic').files[0]) d.licenseFile = await uploadInput(m.querySelector('#slic'));
-        const r = await act(() => call('saveStaff', { s: d }), 'انحفظ ✅'); close(); go('staffOne', r.id);
+        const r = await act(() => call('saveStaff', { s: d }), 'انحفظ ✅'); close(); if (r.accessOff) toast('🔒 تغيّر الرقم، فوقفنا دخول الرقم القديم. ابعتله رابط جديد.'); go('staffOne', r.id);
       } catch (e) { m.querySelector('#ssv').disabled = false }
     };
   });
