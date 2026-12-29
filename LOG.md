@@ -1,6 +1,17 @@
 # سجل تحسين نظام المتابعة
 بيانات الفحص كلها وهمية. التشغيل: `SYS=/path/to/system/index.html python3 test_report.py` و`python3 test_screens.py` و`python3 test_app.py` (فحص التطبيق: تنزيل، كاش، بدون نت، رجوع، خلوص الجلسة) و`python3 test_quick.py` (الحالة السريعة) و`python3 test_search.py` (البحث بالحالات) و`python3 test_phone.py` (رقم الواتساب بالنموذج) و`python3 test_money.py` (الدفعات ودفعات الطاقم) و`python3 test_prepay.py` (دفعوا مقدماً) و`python3 test_desktop.py` (وضع سطح المكتب والتنبيهات المجمّعة) و`python3 test_apps.py` (المتقدمين) و`python3 test_privacy.py` (الخصوصية) و`python3 test_fu.py` (المتابعة والشكاوى) و`python3 test_sched.py` (أيام الدوام بالحالة) و`python3 test_area.py` (المنطقة وملف العقد) و`python3 test_pin.py` (الرمز السريع؛ الفحوصات الثانية بتدخل الرمز الوهمي 1357 لحالها) و`python3 test_exp.py` (مصاريف المكتب) و`python3 test_office.py` (أدوات المكتب) و`node apps-script/harness_app.js` و`node apps-script/harness_exp.js` و`node apps-script/harness_office.js` (بدهم playwright وChrome).
 
+## ✅ 29/12/2026 — قفل الأمان (Apps Script نسخة 15 + PR #9 بانتظار ياسين)
+- قرار ياسين: نصلّح الأربعة الخطيرين من الفحص ومعهم قفل الأمان، وبعدها بنفعّل نادين.
+- **apps-script/Guard.gs** جديد + Staff.gs وFamily.gs + Code.gs (doPost: ridStart_/ridEnd_، saveCase: nextCaseNo_، deleteCase: caseGone_، saveStaff: staffPhoneSync_).
+  1. رقم الحالة ما بينعاد (LAST_CASE + السجل)، والحذف بيوقف دخول الأهل ورابطهم وبيمسح ملاحظة المرافق.
+  2. تغيير رقم الشخص بيوقف دخول رقمه القديم ورابطه. رابط المرافق برقم ملفه بس.
+  3. ما في رابط (مرافق أو أهل) إذا الرقم مشترك بين الطاقم والأهل، أو رقم الأهل فاضي.
+  4. كل حفظ معه rid: إذا ضاع الجواب وانعاد، ما بيتنفّذ مرتين (6 ساعات).
+- الشاشة (PR #9): الواتساب مقفول بدون رقم (waMsg بـnull = بتختار لمين).
+- فحص: harness_guard.js (30) وtest_guard.py، والـ26 شاشة و6 سيرفر نجحوا.
+- ضايل من الفحص: 5 (قرار مراجعة التقارير قبل الأهل)، 6-8 حسابات، 9-14 أخف.
+
 ## 🔎 29/12/2026 — الفحص الكامل (بانتظار ياسين يختار شو نصلّح، ما انصلّح إشي)
 نجح: 510 كبسة (كل الشاشات، عرض 390 و320، وحالة فاضية) بدون خطأ أو كسر، حقن الكود ما اشتغل، وفحوصات صفحة الأهل والطاقم والسيرفر.
 **خطير:**
