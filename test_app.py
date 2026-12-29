@@ -69,6 +69,10 @@ async def go():
     st=await g.evaluate("JSON.stringify([Object.keys(localStorage),history.state])"); print('   المحفوظ على الجهاز:',st); ck('سجل المتصفح رقم بس','B-' not in st)
     ck('ولا طلب لجهة خارجية',not outside); print('  ',outside[:3])
     # بدون نت
+    # بدون نت واللي انفتح قبل: آخر معلومات مع تنبيه، ولما يرجع النت بتتحدّث لحالها (29/12)
+    await g.tap('nav [data-v="cases"]'); await W(); await g.tap('nav [data-v="dash"]'); await W(); await x.set_offline(True); up[0]=False; await g.tap('nav [data-v="cases"]'); await W()
+    ck('بدون نت: آخر معلومات مع تنبيه',await g.locator('#cl [data-c]').count()>0 and await g.locator('.toast',has_text='آخر معلومات').count()>0)
+    up[0]=True; q=len(calls); await x.set_offline(False); await W(900); ck('رجع النت: اتحدّثت لحالها',len(calls)>q and await H2()=='الحالات'); await g.tap('nav [data-v="dash"]'); await W(); await g.evaluate('memClear()')
     await x.set_offline(True); up[0]=False; await g.tap('nav [data-v="cases"]'); await g.wait_for_selector('#again'); await g.screenshot(path='p_offline.png')
     ck('انقطع النت: رسالة عربية','ما في نت، جرّب بعد شوي' in await g.inner_text('#app'))
     up[0]=True; await x.set_offline(False); await W(900); ck('رجع النت: بيكمّل لحاله على نفس الشاشة',await H2()=='الحالات')
