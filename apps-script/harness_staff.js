@@ -23,7 +23,7 @@ const ctx = {
 };
 ctx.global = ctx; vm.createContext(ctx);
 const dir = __dirname;
-vm.runInContext(fs.readFileSync(dir + '/excerpt.js', 'utf8') + '\n' + fs.readFileSync(dir + '/Family.gs', 'utf8') + '\n' + fs.readFileSync(dir + '/Staff.gs', 'utf8') + '\n' + fs.readFileSync(dir + '/Invite.gs', 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(dir + '/excerpt.js', 'utf8') + '\n' + fs.readFileSync(dir + '/Family.gs', 'utf8') + '\n' + fs.readFileSync(dir + '/Staff.gs', 'utf8') + '\n' + fs.readFileSync(dir + '/Invite.gs', 'utf8') + '\n' + fs.readFileSync(dir + '/Guard.gs', 'utf8'), ctx);
 
 const H = ['id', 'status', 'ptName', 'ptGender', 'ptAge', 'ptDiagnosis', 'ptChronic', 'ptMeds', 'ptAllergy', 'ptMobility', 'ptDevices', 'ptArea', 'ptAddress', 'ptLocation', 'homeNotes', 'reqName', 'reqPhone', 'reqPhone2', 'staffId', 'staffPay', 'serviceType', 'shift', 'startDate', 'endDate', 'total', 'pkgLabel', 'notes'];
 sheets['Cases'] = new Sheet('Cases', [H,

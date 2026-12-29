@@ -229,6 +229,8 @@ function staffAdmin(token, action, p) {
       if (pin && pin.length !== 6) throw new Error('الرمز لازم يكون 6 أرقام');
       if (action === 'set' && !pin && !(r && r.hash)) throw new Error('اعمل رمز للدخول');
       if (action === 'invite' && s.active === 'لا') throw new Error('مكتوب «مش شغّال معنا»');
+      if (phone !== tqPhone_(s.phone)) throw new Error('الرقم مش نفس اللي بملفه. صلّحه من «تعديل» أول.');
+      staffPhoneGuard_(staffId, phone);   // Guard.gs
       const row = { staffId, phone, salt: r ? r.salt : '', hash: r ? r.hash : '', active: 'نعم', updatedAt: now_(), updatedBy: user.username };
       if (pin) { row.salt = Utilities.getUuid(); row.hash = hash_(row.salt, pin); }
       const vals = TQ_HEAD.map(h => row[h]);

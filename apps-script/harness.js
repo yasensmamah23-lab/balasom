@@ -17,4 +17,4 @@ const ctx={console,Date,JSON,Math,String,Number,Object,Error,
  log_:()=>{},settings_:()=>({nurseSheet:'تقارير الممرضين'}),
 };
 ctx.global=ctx;ctx.sheets=sheets;ctx.Sheet=Sheet;ctx.props=props;ctx.cache=cache;vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(__dirname+'/excerpt.js','utf8')+'\n'+fs.readFileSync(__dirname+'/Family.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/tests.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/excerpt.js','utf8')+'\n'+fs.readFileSync(__dirname+'/Family.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/Staff.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/Invite.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/Guard.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/tests.js','utf8'),ctx);

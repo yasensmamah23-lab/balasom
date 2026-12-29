@@ -162,6 +162,7 @@ function famAdmin(token, action, p) {
         if (cs.contractStatus !== 'موقّع') throw new Error('لازم الأهل يوقّعوا العقد أول');
         if (!famOpen_(cs)) throw new Error('الحالة مش شغّالة، فالأهل ما بيقدروا يدخلوا');
       }
+      if (action !== 'off') famPhoneGuard_(cs);   // Guard.gs
       const sh = famSheet_(); const r = famRows_().find(x => x.caseId === caseId);
       if (action === 'off') {
         if (r) sh.getRange(r._row, FAM_HEAD.indexOf('active') + 1).setValue('لا');

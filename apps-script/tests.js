@@ -1,5 +1,6 @@
 const H=['id','status','ptName','ptAge','ptDiagnosis','reqPhone','staffId','staffPay','serviceType','shift','startDate','endDate','total','pkgLabel','notes'];
-sheets['Cases']=new Sheet('Cases',[H,['B1001','شغّال','مريض أ','70','سكري','0790000000','s1','300','companion','12','2026-12-01','2026-12-30','500','','ملاحظة مكتب'],['B1002','شغّال','مريض ب','80','ضغط','0790000001','s1','300','nurse','24','2026-12-01','2026-12-30','900','',''],['B1003','ملغي','مريض ج','1','','','','','companion','8','','','100','','']]);
+sheets['Cases']=new Sheet('Cases',[H,['B1001','شغّال','مريض أ','70','سكري','0790000000','s1','300','companion','12','2026-12-01','2026-12-30','500','','ملاحظة مكتب'],['B1002','شغّال','مريض ب','80','ضغط','0790000001','s1','300','nurse','24','2026-12-01','2026-12-30','900','',''],['B1003','ملغي','مريض ج','1','','0790000003','','','companion','8','','','100','','']]);
+sheets['Staff']=new Sheet('Staff',[['id','name','phone','active'],['s1','سامر','0795555555','نعم']]);
 sheets['Installments']=new Sheet('Installments',[['id','caseId','dueDate','amount','note'],['I1','B1001','2026-12-01','250',''],['I2','B1001','2026-12-15','250',''],['I3','B1002','2026-12-01','900','']]);
 sheets['Payments']=new Sheet('Payments',[['id','caseId','date','amount','method'],['P1','B1001','2026-12-01','250','كاش'],['P2','B1002','2026-12-01','100','كليك']]);
 sheets['Leaves']=new Sheet('Leaves',[['id','caseId','date','staffId','subStaffId','subPay','familyCharge','note'],['L1','B1001','2026-12-05','s1','s2','10','20','']]);
