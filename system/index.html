@@ -716,7 +716,7 @@ async function openCaseForm(existing) {
     let list = avail.filter(s => want.test(s.type || '') || s.id === cur), all = false;
     if (!list.filter(s => s.id !== cur).length && avail.length > list.length) { list = avail; all = true }
     $('#staffSel').innerHTML = '<option value="">— بدون تعيين —</option>' + list.map(s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}${all ? ' (' + esc(s.type || '') + ')' : ''} — ${esc(s.area || '')} ${busy[s.id] && busy[s.id] !== c.id ? '(مشغول)' : '(متاح)'}</option>`).join('');
-    $('#staffHint').textContent = !avail.length ? '⚠️ ما في طاقم بالنظام لسا. ضيفهم من «الطاقم» تحت (زر + أو «استيراد من شيت الموظفين»)، وبعدها اختار من هون.' : all ? 'ما في ' + (type === 'companion' ? 'مرافقين' : 'ممرضين') + ' بالنظام، فطالعين كل الطاقم.' : '';
+    $('#staffHint').textContent = !avail.length ? '⚠️ ما في طاقم بالنظام لسا. ضيفهم من «الطاقم» تحت (زر + أو «المتقدمين من فورم التوظيف»)، وبعدها اختار من هون.' : all ? 'ما في ' + (type === 'companion' ? 'مرافقين' : 'ممرضين') + ' بالنظام، فطالعين كل الطاقم.' : '';
   };
   /* أيام الدوام: كل يوم (السعر من الجدول زي قبل)، أو أيام بالأسبوع، أو تواريخ من التقويم: أيام الدوام × سعر اليوم.
      بتنحفظ بآخر «الباقة» («— أيام الدوام: …» أو «— التواريخ: …»)، وما في عمود جديد بالشيت */
@@ -1536,13 +1536,12 @@ async function viewStaff() {
     <button class="btn gold full" id="toApps" style="margin-bottom:10px">📋 المتقدمين من فورم التوظيف</button>
     <input id="sq" placeholder="بحث: اسم، رقم، منطقة، تخصص…" value="${esc(S.sq || '')}" style="margin-bottom:8px">
     <div class="chips">${['الكل', 'متاح', 'ممرض', 'مرافق', 'موقوف'].map(s => `<button class="chip ${S.staffFilter === s ? 'on' : ''}" data-f="${s}">${s}</button>`).join('')}</div>
-    <div id="sl"></div>
-    <button class="btn ghost full" id="imp" style="margin-top:8px">استيراد من شيت الموظفين (فورم التوظيف)</button>`;
+    <div id="sl"></div>`;
   $('#sq').oninput = e => { S.sq = e.target.value; render() };
   $('#app').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.staffFilter = b.dataset.f; $('#app').querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); render() });
   $('#adds').onclick = () => staffForm({});
   $('#toApps').onclick = () => go('apps', '');
-  $('#imp').onclick = async () => { $('#imp').disabled = true; $('#imp').innerHTML = '<span class="spin"></span>'; try { const r = await act(() => call('importStaff')); toast('انضاف ' + r.added + ' شخص ✅'); viewStaff() } catch (e) { $('#imp').disabled = false; $('#imp').textContent = 'استيراد من شيت الموظفين' } };
+  if ($('#imp')) $('#imp').onclick = async () => { $('#imp').disabled = true; $('#imp').innerHTML = '<span class="spin"></span>'; try { const r = await act(() => call('importStaff')); toast('انضاف ' + r.added + ' شخص ✅'); viewStaff() } catch (e) { $('#imp').disabled = false; $('#imp').textContent = 'استيراد من شيت الموظفين' } };
   render();
 }
 function staffForm(s) {
