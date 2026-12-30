@@ -114,6 +114,7 @@ legend{font-weight:700;color:var(--navy);padding:0 6px}
 .bar{height:8px;border-radius:9px;background:#eef1f7;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
 .rep{border-right:3px solid var(--gold);padding-right:10px}
 .rep.bad{border-right-color:var(--red)}
+.rep summary{list-style:none;cursor:pointer}.rep summary::-webkit-details-marker{display:none}.rep summary .more{color:var(--mut);font-size:13px}.rep details[open] summary .more{display:none}
 .tbl{width:100%;border-collapse:collapse;font-size:14px}
 .tbl th,.tbl td{border-bottom:1px solid #f0ede4;padding:6px 4px;text-align:right}
 .tbl input{padding:8px 6px;font-size:16px;min-height:42px}
@@ -1547,9 +1548,9 @@ function tabRep() {
   const { c } = CUR;
   const skip = { _row: 1, _date: 1, 'رقم الحالة': 1, 'Timestamp': 1, 'طابع زمني': 1, 'الإقرار': 1, 'تاريخ التقرير': 1, 'اسم الممرض / المرافق': 1 };
   $('#tc').innerHTML = `<div class="btns" style="margin-bottom:10px"><button class="btn wa sm" id="nw">رابط التقرير للممرض</button><button class="btn wa sm" id="ww">ملخص أسبوعي للأهل</button></div>
-    ${CUR.reports.length ? CUR.reports.map((r, i) => { const bad = /طارئ|أسوأ/.test(r['التقييم العام']); return `<div class="card rep ${bad ? 'bad' : ''}"><div class="row"><b class="grow">${esc(repDay(r._date))}</b><span class="mut">${esc(r['اسم الممرض / المرافق'])}</span><span class="pill ${bad ? 'red' : 'green'}">${esc(r['التقييم العام'] || '')}</span></div>
+    ${CUR.reports.length ? CUR.reports.map((r, i) => { const bad = /طارئ|أسوأ/.test(r['التقييم العام']); const open = i === 0 || bad || r._date === today(); return `<div class="card rep ${bad ? 'bad' : ''}"><details${open ? ' open' : ''}><summary class="row"><b class="grow">${esc(repDay(r._date))}</b><span class="mut">${esc(r['اسم الممرض / المرافق'])}</span><span class="pill ${bad ? 'red' : 'green'}">${esc(r['التقييم العام'] || '')}</span><span class="more">التفاصيل ▾</span></summary>
       <dl class="kv" style="margin-top:6px">${Object.keys(r).filter(k => !skip[k] && r[k] && k !== 'التقييم العام').map(k => `<dt>${esc(k)}</dt><dd>${esc(r[k])}</dd>`).join('')}</dl>
-      ${r['الإقرار'] ? '<div class="mut" style="margin-top:4px">✍️ موقّع: الإقرار مأشّر</div>' : ''}
+      ${r['الإقرار'] ? '<div class="mut" style="margin-top:4px">✍️ موقّع: الإقرار مأشّر</div>' : ''}</details>
       <button class="btn wa sm" style="margin-top:8px" data-day="${i}">${wasSent(c, r) ? 'انفتح بالواتساب ✓ ابعته مرة ثانية' : 'ابعته للأهل'}</button></div>` }).join('') : '<div class="card empty">ما وصل تقارير لسا. ابعت للممرض رابط التقرير.</div>'}`;
   $('#nw').onclick = () => sendNurse('تفاصيل الحالة + رابط التقرير');
   $('#tc').querySelectorAll('[data-day]').forEach(b => b.onclick = () => sendDaily(CUR.reports[+b.dataset.day], () => { b.textContent = 'انفتح بالواتساب ✓ ابعته مرة ثانية' }));
