@@ -545,13 +545,22 @@ async function viewDash() {
     $('#missBox [data-g]').onclick = e => e.currentTarget.parentElement.classList.toggle('open');
     $('#missBox').querySelectorAll('[data-mq]').forEach(b => b.onclick = () => quickDaily(b.dataset.mq, b.lastElementChild));
   };
+  let mk = null;
+  const showMk = () => {
+    if (k !== S.k || !mk || !$('#mkBox')) return;
+    const l = (mk.requests || []).filter(q => q && q.status === 'جديد'); if (!l.length) return;
+    $('#mkBox').innerHTML = `<div class="agrp"><div class="alert gold" data-g="1"><span>📥</span><span>طلبات جديدة من صفحة «اطلب ممرض»</span><span class="cnt">${l.length}</span><span class="arr">▾</span></div><div class="sub">${l.map((q, i) => `<div class="alert gold" data-mk="${i}"><span>•</span><span>${esc(q.name)} — ${esc(q.service)} — ${esc(areaShort(q.area))}</span></div>`).join('')}</div></div>`;
+    $('#mkBox [data-g]').onclick = e => e.currentTarget.parentElement.classList.toggle('open');
+    $('#mkBox').querySelectorAll('[data-mk]').forEach(b => b.onclick = () => mkReqOpen(l[+b.dataset.mk]));
+  };
+  mkCall('get').then(x => { mk = x; showMk() }).catch(() => { });
   const ep = EPOCH;
   expCall('list', { month: mon }).then(x => { expT = n(x.total); if (ep === EPOCH) MEM.set(eKey, { at: Date.now(), raw: String(expT) }); showExp() }).catch(e => { expErr = e; showExp() });
   if (new Date().getHours() >= MISS_HOUR) officeCall('missing').then(x => { miss = x; showMiss() }).catch(() => { });
   const gName = g => (g.querySelector('[data-g] span:nth-child(2)') || {}).textContent;
   const ok = await screen('getDashboard', {}, x => {
     const open = [...document.querySelectorAll('#app .agrp.open')].map(gName);   // المجموعات المفتوحة بتضل مفتوحة
-    d = x; paintDash(d, () => expT); showExp(); showMiss();
+    d = x; paintDash(d, () => expT); showExp(); showMiss(); showMk();
     document.querySelectorAll('#app .agrp').forEach(g => { if (open.includes(gName(g))) g.classList.add('open') });
   });
   // بعد الرئيسية: الحالات والطاقم بيجهزوا بالخلفية، عشان أول فتحة إلهم تكون فورية
@@ -570,7 +579,7 @@ function paintDash(d, expNow) {
   const conv = {}; d.bySourceConv.forEach(x => conv[x.k] = x.n);
   $('#app').innerHTML = `
     <h2>أهلاً ${esc(S.boot.me.name.split(' ')[0])} 🤍</h2>
-    <h3>التنبيهات (${d.alerts.length})</h3><div id="missBox"></div>${al}
+    <h3>التنبيهات (${d.alerts.length})</h3><div id="mkBox"></div><div id="missBox"></div>${al}
     <div class="card"><h3 style="margin-top:0">الحالات الشغّالة</h3>${d.active.length ? d.active.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.svc)} — ${esc(c.staffName || 'بدون طاقم')} — ${esc(endLbl(c.endDate))}</div></div><button class="btn wa sm" style="flex-shrink:0" data-q="${esc(c.id)}">تقرير اليوم</button></div>`).join('') : '<div class="mut">ما في حالات شغّالة</div>'}</div>
     <div class="row" style="margin:16px 0 8px"><h3 class="grow" style="margin:0">أرقام شهر ${esc(d.month)}</h3><button class="btn ghost sm" id="msum">📊 ملخص الشهر</button></div>
     <div class="kpis">
@@ -628,6 +637,30 @@ function officeCall(action, p) {
       rej(new Error(r ? r.error : 'خطأ'))
     }).withFailureHandler(e => rej(e)).officeAdmin(S.token, action, p || {});
   })
+}
+function mkCall(action, p) {
+  return new Promise((res, rej) => {
+    if (!window.google || !google.script) return rej(new Error('افتح النظام من رابطه'));
+    google.script.run.withSuccessHandler(r => {
+      if (r && r.ok) return res(r.data);
+      if (r && r.auth) { logoutLocal(); return rej(new Error(r.error)) }
+      rej(new Error(r ? r.error : 'خطأ'))
+    }).withFailureHandler(e => rej(e)).marketAdmin(S.token, action, p || {});
+  })
+}
+const mkSoon = e => /marketAdmin|not (a )?function|not defined|غير معروف|unknown/i.test(String(e && e.message || e || ''));
+const MK_SVC = { 'مرافق': 'companion', 'ممرض': 'nurse', 'زيارة': 'visit' };
+/* طلبات صفحة «اطلب ممرض» بالرئيسية: سطر واحد بالعدد، والكبسة بتفتح الطلبات */
+function mkReqOpen(q) {
+  modal(`<h3>طلب من صفحة «اطلب ممرض»</h3><dl class="kv"><dt>الاسم</dt><dd>${esc(q.name)}</dd><dt>الرقم</dt><dd><a href="tel:${esc(q.phone)}">${esc(q.phone)}</a></dd><dt>المنطقة</dt><dd>${esc(q.area)}</dd><dt>الخدمة</dt><dd>${esc(q.service)}${q.shift ? ' — ' + esc(q.shift) + (/^\d+$/.test(q.shift) ? ' ساعة' : '') : ''}</dd><dt>من إيمتى</dt><dd>${esc(dLbl(q.startDate) || '—')}</dd>${q.pick ? `<dt>اختار</dt><dd>${esc(q.pick)}</dd>` : ''}${q.note ? `<dt>عن المريض</dt><dd>${esc(q.note)}</dd>` : ''}<dt>وصل</dt><dd>${esc(q.at)}</dd></dl>
+    <div class="btns" style="margin-top:12px"><a class="btn wa" target="_blank" href="https://wa.me/${waNum(q.phone)}">واتساب</a><button class="btn gold" id="mkc">حوّله لحالة</button></div>
+    <button class="btn ghost full" style="margin-top:8px" id="mkx">مش جدّي، شيله</button>`, (m, close) => {
+    m.querySelector('#mkc').onclick = () => {
+      close(); S.mkPre = { id: q.id, c: { reqName: q.name, reqPhone: q.phone, ptArea: q.area, serviceType: MK_SVC[q.service] || 'companion', shift: /^\d+$/.test(q.shift) ? q.shift : '24', startDate: q.startDate || today(), staffId: q.pickStaffId || '', notes: 'طلب من صفحة «اطلب ممرض»' + (q.pick ? '، اختار ' + q.pick : '') + (q.note ? '. ' + q.note : '') } };
+      go('form');
+    };
+    m.querySelector('#mkx').onclick = async () => { if (!confirm('نشيل الطلب؟')) return; await act(() => mkCall('drop', { id: q.id }), 'انشال'); close(); go('dash') };
+  });
 }
 const ofSoon = e => /officeAdmin|not (a )?function|not defined|غير معروف|unknown/i.test(String(e && e.message || e || ''));
 const expSoon = e => /expAdmin|not (a )?function|not defined|غير معروف|unknown|ما لقينا/i.test(String(e && e.message || e || ''));
@@ -725,7 +758,8 @@ async function openCaseForm(existing) {
     else { const st = await call('listStaff'); staff = st; st.forEach(s => { if (s.busyCase) busy[s.id] = s.busyCase }) }
   } catch (e) { if (S.token) toast(errTxt(e), true) }
   if (k !== S.k || !S.token) return;
-  const c = Object.assign({ status: 'استفسار', serviceType: 'companion', shift: '24', startDate: today(), days: '30', discount: '0', contractStatus: 'مش موقّع', reqExpat: 'لا' }, existing ? existing.c : {});
+  const mkPre = !existing && S.mkPre ? S.mkPre : null; S.mkPre = null;   // طلب من صفحة «اطلب ممرض»
+  const c = Object.assign({ status: 'استفسار', serviceType: 'companion', shift: '24', startDate: today(), days: '30', discount: '0', contractStatus: 'مش موقّع', reqExpat: 'لا' }, existing ? existing.c : {}, mkPre ? mkPre.c : {});
   const st = S.boot.settings; const origStaff = c.staffId || '';
   const opt = (arr, v) => arr.map(x => `<option ${String(x) === String(v) ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const F = (k, l, type, extra) => `<label>${l}</label><input data-k="${k}" type="${type || 'text'}" value="${esc(c[k] || '')}" ${extra || ''}>`;
@@ -928,6 +962,7 @@ async function openCaseForm(existing) {
     }
     $('#save').disabled = true;
     try { const r = await act(() => call('saveCase', payload), pre > 0 ? '' : 'انحفظت ✅'); S.dirty = false;
+      if (mkPre) mkCall('done', { id: mkPre.id, caseId: r.id }).catch(() => { });
       if (pre > 0) { try { await act(() => call('addPayment', { caseId: r.id, amount: pre, date: today(), method: $('#preM').value, note: 'دفعة مقدّمة', receiptFile: '' }), 'انحفظت الحالة والدفعة ✅') } catch (e) { toast('الحالة انحفظت، بس الدفعة ما انسجّلت. سجّلها من «الدفعات».', true) } } S.caseTab = 'sum'; if (LV > 1) SCR[LV - 2].tab = 'sum'; up('case', r.id) } catch (e) { $('#save').disabled = false }
   };
 }
@@ -1186,6 +1221,24 @@ function tqCall(action, p) {
 const tqSoon = e => /staffAdmin|not (a )?function|غير معروف|unknown/i.test(String((e && e.message) || e || ''));
 const tqMsg = (s, phone, pin) => `مرحبا ${s.name || ''} 🤍\nصار عندك صفحة خاصة فيك في بلسم الشفاء، من موبايلك:\n- تفاصيل حالتك وعنوانها ودوامك\n- ملاحظات الإدارة إلك\n- وبتبعت التقرير اليومي من هناك\n\nادخل من هون:\n${TQ_URL}\n- رقمك: ${phone}\n- الرمز: ${pin}\n\nاحفظ هالرسالة، وبتقدر تغيّر الرمز من جوّا الصفحة. لأي سؤال: 0789188998\nبلسم الشفاء للتمريض المنزلي`;
 const tqInvMsg = (s, phone, link) => `مرحبا ${s.name || ''} 🤍\nصار عندك صفحة خاصة فيك في بلسم الشفاء، من موبايلك:\n- تفاصيل حالتك وعنوانها ودوامك\n- ملاحظات الإدارة إلك\n- وبتبعت التقرير اليومي من هناك\n\nافتح هالرابط واختار رمز من 6 أرقام (الرابط بيشتغل مرة وحدة وبيخلص بعد يومين):\n${link}\n\nبعدها بتدخل من نفس الصفحة برقمك ${phone} والرمز اللي اخترته. لأي سؤال: 0789188998\nبلسم الشفاء للتمريض المنزلي`;
+/* هل الشخص ظاهر بصفحة «اطلب ممرض»؟ (الاسم الأول والنوع والمحافظة والتقييم بس، بدون رقم) */
+async function mkStaff(s) {
+  const k = S.k, box = () => k === S.k && $('#mkStaff');
+  let on;
+  try { const g = await mkCall('get'); on = !!((g && g.show) || {})[s.id] } catch (e) { if (box()) box().innerHTML = `<div class="mut">🌐 صفحة «اطلب ممرض»: ${mkSoon(e) ? 'ناقصها خطوة' : esc(errTxt(e))}</div>`; return }
+  const paint = () => {
+    if (!box()) return;
+    box().innerHTML = `<div class="row"><div class="grow"><b>🌐 صفحة «اطلب ممرض»</b><div class="mut">${on ? 'ظاهر للأهل: الاسم الأول والنوع والمحافظة والتقييم، بدون رقم.' : 'مش ظاهر. فرجيه بس إذا وافق.'}</div></div>
+      <button class="btn ${on ? 'ghost' : 'gold'} sm" id="mkT">${on ? 'خبّيه' : 'فرجيه (وافق)'}</button></div>`;
+    $('#mkT').onclick = async () => {
+      if (!on && !confirm('وافق ' + s.name.split(' ')[0] + ' إنه يطلع بصفحة «اطلب ممرض»؟')) return;
+      $('#mkT').disabled = true;
+      try { on = (await act(() => mkCall('show', { staffId: s.id, on: !on }), on ? 'انخفى' : 'صار ظاهر ✅')).on } catch (e) { }
+      paint();
+    };
+  };
+  paint();
+}
 async function tqBox(s) {
   const box = $('#tqBox'); if (!box) return;
   let f; try { f = await tqCall('get', { staffId: s.id }) } catch (e) { if ($('#tqBox')) $('#tqBox').innerHTML = '<div class="mut">🔑 صفحة الطاقم: ' + (tqSoon(e) ? 'جاهزة، بس ناقصها خطوة على الـApps Script (من اللابتوب).' : esc(errTxt(e))) + '</div>'; return }
@@ -1665,12 +1718,13 @@ function paintStaffOne(d) {
     <div class="card"><dl class="kv"><dt>النوع</dt><dd>${esc(s.type)}</dd><dt>الرقم</dt><dd><a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></dd><dt>المنطقة</dt><dd>${esc(s.area)}</dd>
       <dt>التخصص</dt><dd>${esc(s.specialty)}</dd><dt>المزاولة</dt><dd>${esc(s.licenseNo || '')} ${lic}</dd><dt>التقييم</dt><dd>${s.rating ? '⭐'.repeat(n(s.rating)) : '—'}</dd><dt>شغّال معنا</dt><dd>${esc(s.active)}</dd>${s.notes ? `<dt>ملاحظات</dt><dd>${esc(s.notes)}</dd>` : ''}</dl>
       <div class="btns" style="margin-top:10px">${s.phone ? `<a class="btn wa sm" target="_blank" href="https://wa.me/${waNum(s.phone)}">واتساب</a>` : ''}${s.idFile ? '<button class="btn ghost sm" id="vi">🪪 الهوية</button>' : ''}${s.licenseFile ? '<button class="btn ghost sm" id="vl">📄 المزاولة</button>' : ''}</div></div>
+    <div class="card" id="mkStaff"><div class="mut">🌐 صفحة «اطلب ممرض»…</div></div>
     <div class="card" id="tqBox"><div class="mut">🔑 صفحة الطاقم… <span class="spin" style="width:16px;height:16px;border-width:2px"></span></div></div>
     <h3>حالاته</h3><div class="card">${d.cases.length ? d.cases.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.startDate)} ← ${esc(c.endDate)}</div></div><span class="pill s-${esc(c.status)}">${esc(c.status)}</span></div>`).join('') : '<div class="mut">ما في حالات</div>'}</div>
     <h3>اللي انصرفله</h3><div class="card">${d.payouts.length ? d.payouts.map(o => `<div class="item"><div class="grow">${esc(dLbl(o.date))} — حالة ${esc(o.caseId)}</div><b>${fmt(o.amount)}</b></div>`).join('') : '<div class="mut">ما في</div>'}</div>
     ${d.repl.length ? `<h3>استبدالات</h3><div class="card">${d.repl.map(r => `<div class="item"><div class="grow">${esc(r.date)} — حالة ${esc(r.caseId)} ${r.fromStaffId === id ? '(انسحب)' : '(استلم)'}<div class="mut">${esc(r.reason)}</div></div></div>`).join('')}</div>` : ''}`;
   $('#ed').onclick = () => staffForm(s);
-  tqBox(s);
+  tqBox(s); mkStaff(s);
   if ($('#vi')) $('#vi').onclick = () => viewFile(s.idFile);
   if ($('#vl')) $('#vl').onclick = () => viewFile(s.licenseFile);
   $('#app').querySelectorAll('[data-c]').forEach(e => e.onclick = () => { S.caseTab = 'sum'; go('case', e.dataset.c) });

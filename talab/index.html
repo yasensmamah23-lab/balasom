@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D3264">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>اطلب ممرض أو مرافق — بلسم الشفاء</title>
+<meta name="description" content="اختار ممرض أو مرافق من طاقم بلسم الشفاء للتمريض المنزلي، واطلب الخدمة، ونحنا بنتواصل معك.">
+<link rel="icon" href="/assets/favicon.png">
+<style>
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:swap;src:url(../assets/fonts/plex-arabic-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:swap;src:url(../assets/fonts/plex-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:700;font-display:swap;src:url(../assets/fonts/plex-arabic-700.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:700;font-display:swap;src:url(../assets/fonts/plex-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+:root{--navy:#0D3264;--gold:#E8A532;--cream:#FAF7EF;--line:#e6e2d6;--ink:#1d2433;--mut:#6b7280;--red:#C0392B;--green:#2e7d4f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--cream);color:var(--ink);font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:16px}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+header img{width:34px;height:34px;object-fit:contain;background:#fff;border-radius:50%;padding:3px}
+header b{flex:1;font-size:16px}
+main{max-width:640px;margin:0 auto;padding:14px 16px 40px}
+h2{color:var(--navy);margin:6px 0 4px;font-size:21px}
+h3{color:var(--navy);margin:0 0 10px;font-size:17px}
+.mut{color:var(--mut);font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:12px;padding:0 14px;min-height:42px;font:inherit;font-weight:700;font-size:15px;transition:transform .08s}
+.chip:active{transform:scale(.97)}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;background:var(--navy);color:#fff;font:inherit;font-weight:700;font-size:15px;padding:0 16px;min-height:44px;box-shadow:0 1px 2px rgba(0,0,0,.12);transition:transform .08s;text-decoration:none}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.55}
+.btn.gold{background:var(--gold);color:var(--navy)}
+.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line);box-shadow:none}
+.btn.sm{min-height:42px;font-size:14px}
+.btn.full{width:100%}
+.p{display:flex;align-items:center;gap:12px}
+.av{flex:none;width:48px;height:48px;border-radius:50%;background:#eef2f8;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
+.p .grow{flex:1;min-width:0}
+.p b{display:block;font-size:17px}
+.tag{display:inline-block;font-size:13px;border-radius:999px;padding:2px 9px;margin-top:4px}
+.tag.free{background:#e7f4ec;color:var(--green)}
+.tag.busy{background:#f3f0e6;color:#8a6d1f}
+.star{color:var(--gold)}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;min-height:46px}
+textarea{min-height:70px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.err{color:var(--red);margin-top:10px;font-size:14px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.sheet-bg{position:fixed;inset:0;background:rgba(13,50,100,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.trust{display:grid;gap:6px;font-size:14px;color:var(--ink);margin:10px 0 4px}
+.ok{text-align:center;padding:26px 10px}
+.ok div{font-size:44px}
+</style>
+</head>
+<body>
+<header><img src="/assets/favicon.png" alt=""><b>بلسم الشفاء للتمريض المنزلي</b></header>
+<main id="app"><div class="card mut">لحظة…</div></main>
+<script>
+/* صفحة «اطلب ممرض»: بتعرض طاقم بلسم المتاح بدون أرقام. الطلب بيوصل لبلسم بس، وبلسم بتتواصل مع الأهل.
+   ما بتخزّن إشي على الجهاز. */
+const EXEC_URL = 'https://script.google.com/macros/s/AKfycbwlxzCJD5d7GHP_sl1W3-loCWtkiK19V3aIa6IL4xYmAPgOkw_RiBS7lwHPiX-lTbELig/exec';
+const OFFICE_WA = '962789188998';
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const digits = v => String(v || '').replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0);
+const dayName = d => { const p = String(d || '').split('-').map(Number); return p.length === 3 ? ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + ' ' + p[2] + '/' + p[1] : '' };
+const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
+const GOVS = ['عمان', 'الزرقاء', 'إربد', 'البلقاء', 'مادبا', 'المفرق', 'جرش', 'عجلون', 'الكرك', 'الطفيلة', 'معان', 'العقبة'];
+const SVC = [['مرافق', 'مرافق/ة'], ['ممرض', 'ممرض/ة'], ['زيارة', 'زيارة تمريضية']];
+let ALL = [], F = { svc: '', sex: '', gov: '' };
+
+function server(fn, ...args) {
+  if (window.__mock) return window.__mock(fn, args);
+  return fetch(EXEC_URL, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+    .then(r => r.json()).catch(() => ({ ok: false, error: navigator.onLine === false ? 'ما في نت، جرّب بعد شوي' : 'الصفحة مش عم ترد، جرّب بعد شوي أو احكينا واتساب' }));
+}
+
+function chips(id, list, val) {
+  return `<div class="chips" id="${id}">${list.map(([v, t]) => `<button class="chip ${val === v ? 'on' : ''}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div>`;
+}
+
+function render() {
+  const list = ALL.filter(p => (!F.svc || (F.svc === 'زيارة' ? p.type === 'ممرض' : p.type === F.svc)) && (!F.sex || (F.sex === 'f') === !!p.fem) && (!F.gov || p.gov === F.gov));
+  $('#app').innerHTML = `<h2>اطلب ممرض أو مرافق للبيت</h2>
+    <div class="mut">اختار من طاقم بلسم الشفاء، ونحنا بنتواصل معك ونرتّب كل إشي.</div>
+    ${chips('fs', SVC, F.svc)}
+    <div class="g2"><select id="fg" aria-label="المحافظة"><option value="">كل المحافظات</option>${GOVS.map(g => `<option ${F.gov === g ? 'selected' : ''}>${g}</option>`).join('')}</select>
+      <select id="fx" aria-label="رجال أو نساء"><option value="">رجال ونساء</option><option value="m" ${F.sex === 'm' ? 'selected' : ''}>رجال</option><option value="f" ${F.sex === 'f' ? 'selected' : ''}>نساء</option></select></div>
+    <div style="margin-top:12px">${list.length ? list.map(p => `<div class="card p"><div class="av">${esc(p.first.slice(0, 1))}</div>
+      <div class="grow"><b>${esc(p.first)}</b><div class="mut">${p.fem ? (p.type === 'ممرض' ? 'ممرضة' : 'مرافقة') : esc(p.type)}${p.specialty ? ' · ' + esc(p.specialty) : ''}${p.gov ? ' · ' + esc(p.gov) : ''}${p.rating ? ` · <span class="star">★</span> ${p.rating}` : ''}</div>
+      <span class="tag ${p.free ? 'free' : 'busy'}">${p.free ? 'متاح' : p.freeFrom ? 'متاح بعد ' + esc(dayName(p.freeFrom)) : 'مشغول هلأ'}</span></div>
+      <button class="btn sm" data-k="${esc(p.key)}">اطلب</button></div>`).join('')
+      : `<div class="card mut">ما في حدا ظاهر بهالاختيار هلأ، بس عنا طاقم أكبر. اطلب ونحنا بنلاقيلك الأنسب.</div>`}</div>
+    <div class="card"><h3>مش عارف مين تختار؟</h3><div class="mut">احكيلنا عن المريض ونحنا بنختارلك الأنسب.</div>
+      <button class="btn gold full" style="margin-top:12px" id="any">اطلب بدون ما تختار</button></div>
+    <div class="card trust"><div>✅ كل الطاقم مفحوص ومتعاقد مع بلسم الشفاء</div><div>✅ إذا غاب حدا، بنبعت بديل</div><div>✅ تقرير يومي عن المريض بيوصلكم</div><div>✅ العقد والدفع مع بلسم مباشرة</div></div>`;
+  $('#fs').querySelectorAll('.chip').forEach(b => b.onclick = () => { F.svc = F.svc === b.dataset.v ? '' : b.dataset.v; render() });
+  $('#fg').onchange = e => { F.gov = e.target.value; render() };
+  $('#fx').onchange = e => { F.sex = e.target.value; render() };
+  $('#app').querySelectorAll('[data-k]').forEach(b => b.onclick = () => ask(ALL.find(p => p.key === b.dataset.k)));
+  $('#any').onclick = () => ask(null);
+}
+
+function ask(p) {
+  const bg = document.createElement('div'); bg.className = 'sheet-bg';
+  const svc = p ? p.type : (F.svc || '');
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${p ? 'طلب ' + esc(p.first) : 'طلب خدمة'}</h3>
+    <div class="mut">ابعتلنا طلبك، ونحنا بنحكيك ونتفق على كل التفاصيل والسعر.</div>
+    <label for="rs">الخدمة</label><select id="rs">${[['', 'اختار…']].concat(SVC, [['مش متأكد', 'مش متأكد']]).map(([v, t]) => `<option value="${v}" ${svc === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <label for="rn">اسمك</label><input id="rn" autocomplete="name" maxlength="60">
+    <label for="rp">رقم الموبايل (واتساب)</label><input id="rp" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="16" placeholder="07XXXXXXXX">
+    <label for="ra">المنطقة</label><input id="ra" maxlength="80" placeholder="مثلاً: عمان - خلدا" value="${esc(F.gov ? F.gov + ' - ' : '')}">
+    <div class="g2"><div><label for="rd">من إيمتى؟</label><input id="rd" type="date" min="${todayISO()}" value="${todayISO()}"></div>
+      <div><label for="rh">الدوام</label><select id="rh"><option value="">مش متأكد</option><option value="8">8 ساعات</option><option value="12">12 ساعة</option><option value="24">24 ساعة</option><option value="زيارة">زيارة</option></select></div></div>
+    <label for="rt">عن المريض (اختياري)</label><textarea id="rt" maxlength="300" placeholder="العمر، الحالة باختصار…"></textarea>
+    <input class="hp" id="rw" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <div class="err" id="re" role="alert"></div>
+    <button class="btn full" style="margin-top:14px" id="rgo">ابعت الطلب</button>
+    <button class="btn ghost full" style="margin-top:8px" id="rx">رجوع</button></div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.onclick = e => { if (e.target === bg) close() };
+  bg.querySelector('#rx').onclick = close;
+  const ph = bg.querySelector('#rp'); ph.oninput = () => { const v = digits(ph.value); if (v !== ph.value) ph.value = v };
+  bg.querySelector('#rgo').onclick = async () => {
+    const er = bg.querySelector('#re'), go = bg.querySelector('#rgo'); er.textContent = '';
+    const d = { service: bg.querySelector('#rs').value, name: bg.querySelector('#rn').value.trim(), phone: digits(ph.value).replace(/\D/g, ''), area: bg.querySelector('#ra').value.trim(), startDate: bg.querySelector('#rd').value, shift: bg.querySelector('#rh').value, note: bg.querySelector('#rt').value.trim(), website: bg.querySelector('#rw').value, key: p ? p.key : '' };
+    if (!d.service) return er.textContent = 'اختار الخدمة';
+    if (d.name.length < 2) return er.textContent = 'اكتب اسمك';
+    if (!/^07[789]\d{7}$/.test(d.phone) && !/^(00)?9627[789]\d{7}$/.test(d.phone)) return er.textContent = 'رقم الموبايل لازم يكون 10 أرقام ويبلّش بـ 077 أو 078 أو 079';
+    if (d.area.replace(/[-\s]/g, '').length < 2) return er.textContent = 'اكتب المنطقة';
+    go.disabled = true; go.textContent = 'عم نبعت…';
+    const r = await server('marketRequest', d);
+    if (r && r.ok) {
+      bg.querySelector('.sheet').innerHTML = `<div class="ok"><div>🤍</div><h3>وصلنا طلبك</h3><div class="mut">رح نحكيك على ${esc(d.phone)} بأقرب وقت.</div>
+        <a class="btn gold full" style="margin-top:16px" href="https://wa.me/${OFFICE_WA}" target="_blank" rel="noopener noreferrer">مستعجل؟ احكينا واتساب</a>
+        <button class="btn ghost full" style="margin-top:8px" id="rx2">تمام</button></div>`;
+      bg.querySelector('#rx2').onclick = close;
+    } else { er.textContent = (r && r.error) || 'صار خلل، جرّب كمان مرة'; go.disabled = false; go.textContent = 'ابعت الطلب' }
+  };
+  setTimeout(() => bg.querySelector(p ? '#rn' : '#rs').focus(), 50);
+}
+
+async function boot() {
+  const r = await server('marketList');
+  if (r && r.ok) { ALL = r.data || []; render() }
+  else $('#app').innerHTML = `<div class="card"><h3>ما قدرنا نفتح القائمة</h3><div class="mut">${esc((r && r.error) || '')}</div>
+    <button class="btn full" style="margin-top:12px" onclick="boot()">جرّب كمان مرة</button>
+    <a class="btn gold full" style="margin-top:8px" href="https://wa.me/${OFFICE_WA}" target="_blank" rel="noopener noreferrer">احكينا واتساب</a></div>`;
+}
+boot();
+</script>
+</body>
+</html>
