@@ -1,6 +1,12 @@
 # سجل تحسين نظام المتابعة
 بيانات الفحص كلها وهمية. التشغيل: `SYS=/path/to/system/index.html python3 test_report.py` و`python3 test_screens.py` و`python3 test_app.py` (فحص التطبيق: تنزيل، كاش، بدون نت، رجوع، خلوص الجلسة) و`python3 test_quick.py` (الحالة السريعة) و`python3 test_search.py` (البحث بالحالات) و`python3 test_phone.py` (رقم الواتساب بالنموذج) و`python3 test_money.py` (الدفعات ودفعات الطاقم) و`python3 test_prepay.py` (دفعوا مقدماً) و`python3 test_desktop.py` (وضع سطح المكتب والتنبيهات المجمّعة) و`python3 test_apps.py` (المتقدمين) و`python3 test_privacy.py` (الخصوصية) و`python3 test_fu.py` (المتابعة والشكاوى) و`python3 test_sched.py` (أيام الدوام بالحالة) و`python3 test_area.py` (المنطقة وملف العقد) و`python3 test_pin.py` (الرمز السريع؛ الفحوصات الثانية بتدخل الرمز الوهمي 1357 لحالها) و`python3 test_exp.py` (مصاريف المكتب) و`python3 test_office.py` (أدوات المكتب) و`node apps-script/harness_app.js` و`node apps-script/harness_exp.js` و`node apps-script/harness_office.js` (بدهم playwright وChrome).
 
+## 2026-12-30 (الأربعاء — التقارير ورسائل الواتساب)
+- فحص: كل الفحوصات (26 + harness الستة) نجحوا قبل وبعد، وتبويب التقارير ونافذة رسالة الأهل انشافوا على 390. ببيانات وهمية بس.
+- المشكلة: كل تقرير بتبويب التقارير بيطلع جدول كامل (~14 سطر)، فمع كم يوم تقارير الشاشة بتطول كثير وبدك تنزل لتلاقي اللي بدك إياه.
+- انتشر (48d1e58): آخر تقرير مفتوح كامل، والأقدم سطر واحد (التاريخ، مين كتبه، الحالة، «التفاصيل ▾») بينفتح بكبسة. تقرير اليوم أو أي تقرير «طارئ/أسوأ» بيضل مفتوح دايماً. زر «ابعته للأهل» ضايل ظاهر لكل تقرير. نص رسالة الأهل والباك إند ما انلمسوا.
+- ما في اقتراح جديد.
+
 ## ✅ 29/12/2026 — قفل الأمان (Apps Script نسخة 15 + PR #9 بانتظار ياسين)
 - قرار ياسين: نصلّح الأربعة الخطيرين من الفحص ومعهم قفل الأمان، وبعدها بنفعّل نادين.
 - **apps-script/Guard.gs** جديد + Staff.gs وFamily.gs + Code.gs (doPost: ridStart_/ridEnd_، saveCase: nextCaseNo_، deleteCase: caseGone_، saveStaff: staffPhoneSync_).
