@@ -237,6 +237,7 @@ const SVC = { companion: 'مرافق', nurse: 'ممرض', visit: 'زيارة' };
 const STAFF_TYPES = ['ممرض', 'ممرضة', 'مرافق', 'مرافقة'];
 const typeOpts = t => (t && STAFF_TYPES.indexOf(t) < 0 ? [t] : []).concat(STAFF_TYPES);
 const typeIs = (t, k) => k === 'مرافق' ? /مرافق/.test(t || '') : /ممرض/.test(t || '');
+const isComp = t => typeIs(t, 'مرافق');   // المرافق ما إله مزاولة ولا تخصص، بس خبرة
 const isFem = a => /أنثى|انثى|female/i.test(a.gender || '') || (!a.gender && /ممرضة|مرافقة/.test(a.typeRaw || ''));
 
 function toast(t, err) { const d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), err ? 4500 : 2600) }
@@ -1147,7 +1148,7 @@ async function viewApps(arg) {
       : `<div class="card empty">${items.length ? 'ما في حدا بهالفلتر' : 'ما في متقدمين بالشيت لسا'}</div>`;
     const by = key => items.find(a => a.key === key);
     $('#al').querySelectorAll('[data-so]').forEach(b => b.onclick = () => go('staffOne', b.dataset.so));
-    $('#al').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = by(b.dataset.add); staffForm({ name: a.name, phone: latDigits(a.phone), type: (a.type || (want === 'nurse' ? 'ممرض' : 'مرافق')) + (isFem(a) ? 'ة' : ''), area: a.area, specialty: [a.typeRaw, a.exp ? 'خبرة ' + a.exp : ''].filter(Boolean).join(' — '), active: 'نعم' }) });
+    $('#al').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = by(b.dataset.add); staffForm({ name: a.name, phone: latDigits(a.phone), type: (a.type || (want === 'nurse' ? 'ممرض' : 'مرافق')) + (isFem(a) ? 'ة' : ''), area: a.area, specialty: [isComp(a.type || (want === 'nurse' ? 'ممرض' : 'مرافق')) ? '' : a.typeRaw, a.exp ? 'خبرة ' + a.exp : ''].filter(Boolean).join(' — '), active: 'نعم' }) });
     $('#al').querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const a = by(b.dataset.more); modal(`<h3>${esc(a.name)}</h3><dl class="kv">${(a.extra || []).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><button class="btn ghost full" style="margin-top:12px" id="mx">سكّر</button>`, (m, close) => { m.querySelector('#mx').onclick = close }) });
     $('#al').querySelectorAll('[data-h]').forEach(b => b.onclick = async () => {
       const a = by(b.dataset.h); b.disabled = true;
@@ -1720,19 +1721,21 @@ function staffForm(s) {
   const F = (k, l, t) => `<label>${l}</label><input data-k="${k}" type="${t || 'text'}" value="${esc(s[k] || '')}">`;
   modal(`<h3>${s.id ? 'تعديل' : 'إضافة'} ممرض/مرافق</h3>${F('name', 'الاسم')}${F('phone', 'الرقم', 'tel')}
     <div class="g2"><div><label>النوع</label><select data-k="type">${typeOpts(s.type).map(x => `<option ${s.type === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div>${F('area', 'المنطقة')}</div></div>
-    ${F('specialty', 'التخصص / الخبرة')}<div class="g2"><div>${F('licenseNo', 'رقم المزاولة')}</div><div>${F('licenseExpiry', 'انتهاء المزاولة', 'date')}</div></div>
+    <label id="spl"></label><input data-k="specialty" type="text" value="${esc(s.specialty || '')}"><div class="g2 nur"><div>${F('licenseNo', 'رقم المزاولة')}</div><div>${F('licenseExpiry', 'انتهاء المزاولة', 'date')}</div></div>
     <div class="g2"><div><label>التقييم</label><select data-k="rating"><option value=""></option>${[1, 2, 3, 4, 5].map(i => `<option value="${i}" ${String(s.rating) === String(i) ? 'selected' : ''}>${'⭐'.repeat(i)}</option>`).join('')}</select></div>
     <div><label>شغّال معنا؟</label><select data-k="active">${['نعم', 'لا'].map(x => `<option ${(s.active || 'نعم') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
-    <label>صورة الهوية</label><input type="file" id="sid" accept="image/*,application/pdf"><label>صورة المزاولة</label><input type="file" id="slic" accept="image/*,application/pdf">
+    <label>صورة الهوية</label><input type="file" id="sid" accept="image/*,application/pdf"><div class="nur"><label>صورة المزاولة</label><input type="file" id="slic" accept="image/*,application/pdf"></div>
     <label>ملاحظات</label><textarea data-k="notes">${esc(s.notes || '')}</textarea>
     <button class="btn gold full" style="margin-top:12px" id="ssv">حفظ</button>`, (m, close) => {
+    const ty = m.querySelector('[data-k="type"]'), sync = () => { const c = isComp(ty.value); m.querySelector('#spl').textContent = c ? 'الخبرة' : 'التخصص / الخبرة'; m.querySelectorAll('.nur').forEach(e => e.style.display = c ? 'none' : '') };
+    ty.onchange = sync; sync();
     m.querySelector('#ssv').onclick = async () => {
       const d = Object.assign({}, s); m.querySelectorAll('[data-k]').forEach(e => d[e.dataset.k] = e.value);
       if (!d.name) return toast('اكتب الاسم', true);
       m.querySelector('#ssv').disabled = true;
       try {
         if (m.querySelector('#sid').files[0]) d.idFile = await uploadInput(m.querySelector('#sid'));
-        if (m.querySelector('#slic').files[0]) d.licenseFile = await uploadInput(m.querySelector('#slic'));
+        if (!isComp(d.type) && m.querySelector('#slic').files[0]) d.licenseFile = await uploadInput(m.querySelector('#slic'));
         const r = await act(() => call('saveStaff', { s: d }), 'انحفظ ✅'); close(); if (r.accessOff) toast('🔒 تغيّر الرقم، فوقفنا دخول الرقم القديم. ابعتله رابط جديد.'); go('staffOne', r.id);
       } catch (e) { m.querySelector('#ssv').disabled = false }
     };
@@ -1748,7 +1751,7 @@ function paintStaffOne(d) {
   $('#app').innerHTML = `<div class="row"><button class="btn ghost sm" onclick="up('staff')">→ الطاقم</button><span class="grow"></span><button class="btn ghost sm" id="ed">تعديل ✎</button></div>
     <h2 style="margin-top:10px">${esc(s.name)}</h2>
     <div class="card"><dl class="kv"><dt>النوع</dt><dd>${esc(s.type)}</dd><dt>الرقم</dt><dd><a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></dd><dt>المنطقة</dt><dd>${esc(s.area)}</dd>
-      <dt>التخصص</dt><dd>${esc(s.specialty)}</dd><dt>المزاولة</dt><dd>${esc(s.licenseNo || '')} ${lic}</dd><dt>التقييم</dt><dd>${s.rating ? '⭐'.repeat(n(s.rating)) : '—'}</dd><dt>شغّال معنا</dt><dd>${esc(s.active)}</dd>${s.notes ? `<dt>ملاحظات</dt><dd>${esc(s.notes)}</dd>` : ''}</dl>
+      <dt>${isComp(s.type) ? 'الخبرة' : 'التخصص'}</dt><dd>${esc(s.specialty)}</dd>${isComp(s.type) && !s.licenseNo && !s.licenseExpiry ? '' : `<dt>المزاولة</dt><dd>${esc(s.licenseNo || '')} ${lic}</dd>`}<dt>التقييم</dt><dd>${s.rating ? '⭐'.repeat(n(s.rating)) : '—'}</dd><dt>شغّال معنا</dt><dd>${esc(s.active)}</dd>${s.notes ? `<dt>ملاحظات</dt><dd>${esc(s.notes)}</dd>` : ''}</dl>
       <div class="btns" style="margin-top:10px">${s.phone ? `<a class="btn wa sm" target="_blank" href="https://wa.me/${waNum(s.phone)}">واتساب</a>` : ''}${s.idFile ? '<button class="btn ghost sm" id="vi">🪪 الهوية</button>' : ''}${s.licenseFile ? '<button class="btn ghost sm" id="vl">📄 المزاولة</button>' : ''}</div></div>
     <div class="card" id="mkStaff"><div class="mut">🌐 صفحة «اطلب ممرض»…</div></div>
     <div class="card" id="phStaff"><div class="mut">📷 الصورة الشخصية…</div></div>
