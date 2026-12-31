@@ -555,10 +555,13 @@ async function viewDash() {
   let mk = null;
   const showMk = () => {
     if (k !== S.k || !mk || !$('#mkBox')) return;
-    const l = (mk.requests || []).filter(q => q && q.status === 'جديد'); if (!l.length) return;
-    $('#mkBox').innerHTML = `<div class="agrp"><div class="alert gold" data-g="1"><span>📥</span><span>طلبات جديدة من صفحة «اطلب ممرض»</span><span class="cnt">${l.length}</span><span class="arr">▾</span></div><div class="sub">${l.map((q, i) => `<div class="alert gold" data-mk="${i}"><span>•</span><span>${esc(q.name)} — ${esc(q.service)} — ${esc(areaShort(q.area))}</span></div>`).join('')}</div></div>`;
+    const l = (mk.requests || []).concat(mk.clicks || []).filter(q => q && q.status === 'جديد').sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const w = mk.week, wk = !mk.clicks ? '📥 طلبات الواتساب والاتصال: ناقصها خطوة' : w && w.amman + w.zarqa + w.out + w.none ? `📍 طلبات آخر 7 أيام: عمّان ${n(w.amman)} · الزرقاء ${n(w.zarqa)} · برّا ${n(w.out)}${w.none ? ' · مش محدد ' + n(w.none) : ''}` : '';
+    const wkL = wk ? `<div class="mut" id="mkWeek" style="margin:2px 2px 8px">${wk}</div>` : '';
+    if (!l.length) { $('#mkBox').innerHTML = wkL; return }
+    $('#mkBox').innerHTML = `<div class="agrp"><div class="alert gold" data-g="1"><span>📥</span><span>طلبات جديدة من صفحة «اطلب ممرض»</span><span class="cnt">${l.length}</span><span class="arr">▾</span></div><div class="sub">${l.map((q, i) => `<div class="alert gold" data-mk="${i}"><span>•</span><span>${q.ref ? mkClkLine(q) : `${esc(q.name)} — ${esc(q.service)} — ${esc(areaShort(q.area))}`}</span></div>`).join('')}</div></div>${wkL}`;
     $('#mkBox [data-g]').onclick = e => e.currentTarget.parentElement.classList.toggle('open');
-    $('#mkBox').querySelectorAll('[data-mk]').forEach(b => b.onclick = () => mkReqOpen(l[+b.dataset.mk]));
+    $('#mkBox').querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { const q = l[+b.dataset.mk]; (q.ref ? mkClkOpen : mkReqOpen)(q) });
   };
   mkCall('get').then(x => { mk = x; showMk() }).catch(() => { });
   phCall('list').then(l => {
@@ -679,6 +682,21 @@ function mkReqOpen(q) {
     <button class="btn ghost full" style="margin-top:8px" id="mkx">مش جدّي، شيله</button>`, (m, close) => {
     m.querySelector('#mkc').onclick = () => {
       close(); S.mkPre = { id: q.id, c: { reqName: q.name, reqPhone: q.phone, ptArea: q.area, serviceType: MK_SVC[q.service] || 'companion', shift: /^\d+$/.test(q.shift) ? q.shift : '24', startDate: q.startDate || today(), staffId: q.pickStaffId || '', notes: 'طلب من صفحة «اطلب ممرض»' + (q.pick ? '، اختار ' + q.pick : '') + (q.note ? '. ' + q.note : '') } };
+      go('form');
+    };
+    m.querySelector('#mkx').onclick = async () => { if (!confirm('نشيل الطلب؟')) return; await act(() => mkCall('drop', { id: q.id }), 'انشال'); close(); go('dash') };
+  });
+}
+/* كبسات الواتساب والاتصال: ما معها اسم ولا رقم، بس رقم طلب بيربطها بالمحادثة */
+const mkOut = q => q.out ? ' <b style="color:var(--red);white-space:nowrap">برّا التغطية</b>' : '';
+const mkClkLine = q => `<bdi>${esc(q.ref)}</bdi> — ${esc(q.via)} — ${esc([q.pick || q.service, q.gov].filter(Boolean).join(' — ') || 'بدون تفاصيل')}${mkOut(q)}`;
+function mkClkOpen(q) {
+  modal(`<h3>طلب ${esc(q.via)} <bdi>${esc(q.ref)}</bdi></h3><dl class="kv"><dt>الخدمة</dt><dd>${esc(q.service || 'مش محدد')}</dd><dt>المحافظة</dt><dd>${esc(q.gov || 'مش محدد')}${mkOut(q)}</dd>${q.sex ? `<dt>رجل أو ست</dt><dd>${esc(q.sex)}</dd>` : ''}${q.pick ? `<dt>اختار</dt><dd>${esc(q.pick)}</dd>` : ''}<dt>وصل</dt><dd>${esc(q.at)}</dd></dl>
+    <div class="mut" style="margin-top:8px">${q.via === 'اتصال' ? 'شوف المكالمات اللي إجت على رقم المركز بهالوقت.' : `دوّر على <bdi>${esc(q.ref)}</bdi> بواتساب المركز. إذا مش موجود، يعني فتحوا الواتساب وما بعتوا.`}</div>
+    <div class="btns" style="margin-top:12px"><button class="btn gold full" id="mkc">حوّله لحالة</button></div>
+    <button class="btn ghost full" style="margin-top:8px" id="mkx">مش جدّي، شيله</button>`, (m, close) => {
+    m.querySelector('#mkc').onclick = () => {
+      close(); S.mkPre = { id: q.id, c: { ptArea: q.gov, serviceType: MK_SVC[q.service] || 'companion', staffId: q.pickStaffId || '', notes: 'طلب ' + q.via + ' رقم ' + q.ref + ' من صفحة «اطلب ممرض»' + (q.pick ? '، اختار ' + q.pick : '') } };
       go('form');
     };
     m.querySelector('#mkx').onclick = async () => { if (!confirm('نشيل الطلب؟')) return; await act(() => mkCall('drop', { id: q.id }), 'انشال'); close(); go('dash') };
