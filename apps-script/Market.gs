@@ -4,12 +4,20 @@
 // - بيطلع: الاسم الأول، النوع، التخصص، المحافظة، التقييم، متاح أو لا. **ما في رقم ولا اسم كامل ولا صورة ولا id حقيقي.**
 // - الطلب بينحفظ بورقة MarketRequests، وبالنظام بيطلع تنبيه «طلب جديد من الموقع» مع زر «حوّله لحالة».
 // - حماية: خانة فخ للروبوتات، حد طلبات لكل رقم ولكل الصفحة، طول محدود، وكل إشي بينحفظ كنص.
+// - كبسات الواتساب والاتصال (31/12): marketClick بتحفظ سجل بورقة MarketClicks. **بدون اسم ولا رقم الأهل.**
 // خطوة اللابتوب: ملف Market مطابق + أسماء marketList وmarketRequest وmarketAdmin بقائمة doPost + New version.
+// خطوة اللابتوب للكبسات: نفس الملف مطابق + marketClick بقائمة doPost **بدون دخول** (جنب marketRequest) + New version.
 
 const MK_SHOW = 'MarketShow';
 const MK_SHOW_HEAD = ['staffId', 'key', 'show', 'by', 'at'];
 const MK_REQ = 'MarketRequests';
 const MK_REQ_HEAD = ['id', 'at', 'name', 'phone', 'area', 'service', 'shift', 'startDate', 'pick', 'pickStaffId', 'note', 'status', 'caseId', 'by', 'doneAt'];
+const MK_CLK = 'MarketClicks';
+const MK_CLK_HEAD = ['id', 'at', 'ref', 'via', 'service', 'gov', 'sex', 'pick', 'pickStaffId', 'out', 'status', 'caseId', 'by', 'doneAt'];
+const MK_VIA = ['واتساب', 'اتصال'];
+const MK_GOVS = ['عمان', 'الزرقاء', 'إربد', 'البلقاء', 'مادبا', 'المفرق', 'جرش', 'عجلون', 'الكرك', 'الطفيلة', 'معان', 'العقبة'];
+const MK_COVER = ['عمان', 'الزرقاء'];
+const MK_CLK_HOUR = 60;
 const MK_BUSY = ['شغّال', 'شغّالة', 'مؤكد'];
 const MK_TYPES = ['مرافق', 'ممرض', 'زيارة', 'مش متأكد'];
 const MK_SHIFTS = ['8', '12', '24', 'زيارة', ''];
@@ -88,7 +96,49 @@ function marketRequest(p) {
   } finally { lock.releaseLock(); }
 }
 
-// 🔒 للمكتب: get (مين ظاهر + الطلبات) / show (staffId, on) / done (id, caseId) / drop (id)
+// 🌐 عامة (بدون دخول): كبسة واتساب أو اتصال. أي اسم أو رقم بينبعت بينتجاهل، وكل خانة من قائمة معروفة
+function marketClick(p) {
+  p = p || {};
+  if (p.website) return { ok: true, data: { done: true } };           // فخ الروبوتات
+  const pickOf = (list, v) => { const x = mkClean_(v, 30); return list.indexOf(x) >= 0 ? x : ''; };
+  const ref = /^T-\d{4}$/.test(String(p.ref || '')) ? String(p.ref) : '', via = pickOf(MK_VIA, p.via);
+  if (!ref || !via) return { ok: false, error: 'طلب ناقص' };
+  let service = pickOf(MK_TYPES, p.service);
+  const gov = pickOf(MK_GOVS, p.gov), sex = p.sex === 'f' ? 'ست' : p.sex === 'm' ? 'رجل' : '';
+  const cache = CacheService.getScriptCache(), kr = 'MK_CR_' + ref + (via === 'اتصال' ? 'T' : 'W'), kg = 'MK_CG_' + Utilities.formatDate(new Date(), 'Asia/Amman', 'yyyyMMddHH');
+  if (cache.get(kr)) return { ok: true, data: { done: true } };       // نفس الكبسة مرتين
+  if (+(cache.get(kg) || 0) >= MK_CLK_HOUR) return { ok: false, error: 'في ضغط هلأ' };
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { return { ok: false, error: 'في ضغط هلأ' }; }
+  try {
+    let pick = '', pickStaffId = '';
+    if (/^[a-f0-9]{16}$/.test(String(p.key || ''))) {
+      const r = mkRows_(MK_SHOW, MK_SHOW_HEAD).find(x => x.key === p.key && x.show === 'نعم'), s = r && readAll_('Staff').find(x => x.id === r.staffId);
+      if (s) { pickStaffId = r.staffId; pick = mkClean_(String(s.name || '').split(/\s+/)[0], 20) + ' (' + mkType_(s.type) + ')'; service = service || mkType_(s.type); }
+    }
+    const id = 'K' + Utilities.formatDate(new Date(), 'Asia/Amman', 'yyMMddHHmmss') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    appendText_(mkSheet_(MK_CLK, MK_CLK_HEAD), [id, now_(), ref, via, service, gov, sex, pick, pickStaffId, gov && MK_COVER.indexOf(gov) < 0 ? 'برّا التغطية' : '', 'جديد', '', '', '']);
+    cache.put(kr, '1', 21600); cache.put(kg, String(+(cache.get(kg) || 0) + 1), 3700);
+    return { ok: true, data: { done: true } };
+  } catch (e) { return { ok: false, error: 'صار خلل' }; } finally { lock.releaseLock(); }
+}
+
+// عمّان / الزرقاء / برّا / مش محدد. النموذج فيه منطقة مكتوبة بالإيد، فبنقارن بدون همزات وتشكيل
+function mkZone_(area) {
+  const nrm = x => String(x || '').replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ء/g, '').trim(), a = nrm(area);
+  const g = MK_GOVS.find(x => a.indexOf(nrm(x)) === 0);
+  return !g ? 'none' : g === 'عمان' ? 'amman' : g === 'الزرقاء' ? 'zarqa' : 'out';
+}
+// كم طلب بآخر 7 أيام (واتساب واتصال ونموذج). نفس رقم الطلب بينحسب مرة، والمشيول ما بينحسب
+function mkWeek_(clicks, reqs) {
+  const d = mkToday_().split('-').map(Number), from = new Date(Date.UTC(d[0], d[1] - 1, d[2] - 6)).toISOString().slice(0, 10);
+  const w = { amman: 0, zarqa: 0, out: 0, none: 0 }, seen = {}, live = r => r.status !== 'انلغى' && String(r.at).slice(0, 10) >= from;
+  clicks.filter(live).forEach(c => { if (!seen[c.ref]) { seen[c.ref] = 1; w[mkZone_(c.gov)]++; } });
+  reqs.filter(live).forEach(r => w[mkZone_(r.area)]++);
+  return w;
+}
+
+// 🔒 للمكتب: get (مين ظاهر + الطلبات والكبسات) / show (staffId, on) / done (id, caseId) / drop (id)
 function marketAdmin(token, action, p) {
   let user; try { user = auth_(token); } catch (e) { return { ok: false, auth: true, error: 'ادخل من جديد' }; }
   p = p || {};
@@ -96,7 +146,8 @@ function marketAdmin(token, action, p) {
     if (action === 'get') {
       const show = {}; mkRows_(MK_SHOW, MK_SHOW_HEAD).forEach(r => show[r.staffId] = r.show === 'نعم');
       const reqs = mkRows_(MK_REQ, MK_REQ_HEAD).map(r => { const o = {}; MK_REQ_HEAD.forEach(k => o[k] = r[k]); return o; }).reverse();
-      return { ok: true, data: { show, requests: reqs } };
+      const clicks = mkRows_(MK_CLK, MK_CLK_HEAD).map(r => { const o = {}; MK_CLK_HEAD.forEach(k => o[k] = r[k]); return o; }).reverse();
+      return { ok: true, data: { show, requests: reqs, clicks: clicks.filter(c => c.status === 'جديد'), week: mkWeek_(clicks, reqs) } };
     }
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
@@ -110,10 +161,11 @@ function marketAdmin(token, action, p) {
         return { ok: true, data: { on: on === 'نعم' } };
       }
       if (action === 'done' || action === 'drop') {
-        const r = mkRows_(MK_REQ, MK_REQ_HEAD).find(x => x.id === String(p.id || '')); if (!r) return { ok: false, error: 'الطلب مش موجود' };
+        const clk = String(p.id || '').charAt(0) === 'K', sh = clk ? MK_CLK : MK_REQ, head = clk ? MK_CLK_HEAD : MK_REQ_HEAD;   // K = كبسة، R = نموذج
+        const r = mkRows_(sh, head).find(x => x.id === String(p.id || '')); if (!r) return { ok: false, error: 'الطلب مش موجود' };
         r.status = action === 'done' ? 'صار حالة' : 'انلغى'; r.caseId = mkClean_(p.caseId, 20); r.by = user.username; r.doneAt = now_();
-        mkSet_(MK_REQ, MK_REQ_HEAD, r._row, r);
-        log_(user.username, 'طلب الموقع: ' + r.status, 'MarketRequests', r.id);
+        mkSet_(sh, head, r._row, r);
+        log_(user.username, 'طلب الموقع: ' + r.status, sh, r.id);
         return { ok: true };
       }
     } finally { lock.releaseLock(); }
