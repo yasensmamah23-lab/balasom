@@ -29,7 +29,7 @@ async def go():
     t('الصورة المعتمدة بتطلع، والرابط الغريب لا',await g.locator('img.av.ph').count()==1 and await g.get_attribute('img.av.ph','src')==IMG)
     await g.screenshot(path=SH+'/talab0.png',full_page=True)
     h=await g.locator('[data-wa]').nth(1).get_attribute('href');u=unquote(h)
-    t('«اطلب» بتفتح واتساب المركز مباشرة ومعها اسم الشخص',h.startswith('https://wa.me/962789188998?text=') and 'سامر (مرافق، كبار سن، عمان)' in u,u)
+    t('«اطلب» بتفتح واتساب المركز مباشرة ومعها اسم الشخص',h.startswith('https://wa.me/962789188998?text=') and 'سامر (مرافق، كبار سن، عمان)' in u and '\nرقم الطلب: T-' in u,u)
     t('رسالة المؤنث صح','رنا (ممرضة، الزرقاء)' in unquote(await g.locator('[data-wa]').nth(0).get_attribute('href')))
     tel=await g.evaluate("[...document.querySelectorAll('a[href^=\"tel:\"]')].map(a=>a.getAttribute('href'))")
     t('كبسة اتصال لكل شخص وتحت، ورقم المركز بس',len(tel)==5 and set(tel)=={'tel:+962789188998'},tel)
@@ -50,5 +50,42 @@ async def go():
     await g.screenshot(path=SH+'/talab2.png')
     t('ما في عرض زايد',await g.evaluate("document.documentElement.scrollWidth-innerWidth")<=0)
     t('ما في إشي مخزّن على الجهاز',await g.evaluate("localStorage.length+sessionStorage.length")==0)
-    t('بدون أخطاء',not E,E);await b.close()
+    t('بدون أخطاء',not E,E);await x.close()
+    # ---- تسجيل الكبسات: بدون __mock، والسيرفر الوهمي ما بيرد أبداً على marketClick
+    x=await b.new_context(viewport={"width":390,"height":844},locale='ar');g=await x.new_page();E=[];g.on('pageerror',lambda e:E.append(str(e)))
+    CL=[];HOSTS=set();WA=[]
+    async def net(r):
+      u=r.request.url
+      if u.startswith('file:') or u.startswith('data:'): return await r.continue_()
+      host=u.split('/')[2];HOSTS.add(host)
+      if host=='script.google.com':
+        d=json.loads(r.request.post_data)
+        if d['fn']=='marketClick': CL.append(d);return          # ولا رد
+        return await r.fulfill(headers={'access-control-allow-origin':'*'},json={'ok':True,'data':L if d['fn']=='marketList' else {}})
+      if host=='wa.me': WA.append(unquote(u));return await r.fulfill(body='wa')
+      await r.abort()
+    await x.route('**/*',net);await g.goto(PAGE);await g.wait_for_selector('.card.p')
+    await g.evaluate("document.addEventListener('click',e=>{const a=e.target.closest('a[href^=tel]');if(a){window.__tel=(window.__tel||0)+(e.defaultPrevented?0:1);e.preventDefault()}})")
+    import time
+    async with x.expect_page(timeout=4000) as pi:
+      t0=time.time();await g.locator('[data-wa]').nth(2).click()
+    np=await pi.value;await np.wait_for_load_state();dt=time.time()-t0
+    t('الواتساب فتح فوراً والسيرفر ما رد',np.url.startswith('https://wa.me/962789188998') and dt<3,'%.1fs'%dt);await np.close()
+    c=CL[0]['args'][0];ref=c['ref'];last=WA[0].split('\n')[-1]
+    t('رقم الطلب بآخر سطر بالرسالة، ونفسه اللي انسجّل',bool(re.fullmatch(r'T-\d{4}',ref)) and last=='رقم الطلب: '+ref,last)
+    t('السجل: نوع الكبسة والخدمة والمحافظة وست والمفتاح بس',c=={'ref':ref,'via':'واتساب','service':'مرافق','gov':'عمان','sex':'f','key':'c'*16,'website':''},c)
+    async with x.expect_page() as pi: await g.locator('[data-wa]').nth(2).click()
+    await (await pi.value).close();t('نفس الكبسة مرتين: سجل واحد ونفس الرقم',len(CL)==1 and WA[1]==WA[0])
+    await g.locator('.card.p a[href^="tel:"]').nth(2).click();await g.wait_for_timeout(100)
+    t('الاتصال بيفتح وبينسجّل',len(CL)==2 and CL[1]['args'][0]['via']=='اتصال' and CL[1]['args'][0]['ref']==ref and await g.evaluate("window.__tel")==1)
+    t('عمّان والزرقاء: بدون سطر برّا التغطية',await g.locator('#out').count()==0);await g.select_option('#fg','الزرقاء');t('الزرقاء: بدون السطر',await g.locator('#out').count()==0)
+    await g.select_option('#fg','إربد');o=await g.inner_text('#out');t('إربد: السطر بيطلع وما في رفض','إربد' in o and 'بنحكيك' in o,o)
+    await g.screenshot(path=SH+'/talab_out.png',full_page=True)
+    async with x.expect_page() as pi: await g.click('#anyWa')
+    await (await pi.value).close();c=CL[2]['args'][0];t('إربد: الواتساب بيفتح والطلب بينسجّل برقم جديد',c['gov']=='إربد' and c['ref']!=ref and c['key']=='' and c['ref'] in WA[-1] and 'المحافظة: إربد' in WA[-1],WA[-1])
+    await g.evaluate("document.querySelector('#cw').value='bot'");await g.locator('.card a.btn.full[href^="tel:"]').click();t('خانة الفخ بتنبعت',CL[-1]['args'][0]['website']=='bot')
+    t('ولا طلب لجهة غير script.google.com وwa.me',HOSTS=={'script.google.com','wa.me'},HOSTS)
+    t('ولا إشي مخزّن على الجهاز، ولا كوكي',await g.evaluate("localStorage.length+sessionStorage.length+document.cookie.length")==0)
+    t('ما في عرض زايد مع السطر',await g.evaluate("document.documentElement.scrollWidth-innerWidth")<=0)
+    t('بدون أخطاء (التسجيل)',not E,E);await b.close()
 asyncio.run(go());print('النتيجة: كله نجح' if ok else 'في فشل');exit(0 if ok else 1)
