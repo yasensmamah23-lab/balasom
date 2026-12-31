@@ -58,12 +58,14 @@ textarea{min-height:70px}
 .sheet-bg{position:fixed;inset:0;background:rgba(13,50,100,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 .trust{display:grid;gap:6px;font-size:14px;color:var(--ink);margin:10px 0 4px}
+.out{margin:12px 0 0;border-color:var(--gold);background:#fffaf0;font-size:15px;line-height:1.7}
 .ok{text-align:center;padding:26px 10px}
 .ok div{font-size:44px}
 </style>
 </head>
 <body>
 <header><img src="/assets/favicon.png" alt=""><b>بلسم الشفاء للتمريض المنزلي</b></header>
+<input class="hp" id="cw" style="left:0;top:0;padding:0;min-height:0;pointer-events:none" tabindex="-1" autocomplete="off" aria-hidden="true">
 <main id="app"><div class="card mut">لحظة…</div></main>
 <script>
 /* صفحة «اطلب ممرض»: بتعرض طاقم بلسم المتاح بدون أرقام. الطلب بيوصل لبلسم بس، وبلسم بتتواصل مع الأهل.
@@ -72,9 +74,24 @@ const EXEC_URL = 'https://script.google.com/macros/s/AKfycbwlxzCJD5d7GHP_sl1W3-l
 const OFFICE_WA = '962789188998';
 /* «اطلب» بتفتح واتساب المركز مباشرة ورسالة جاهزة. الأهل هم اللي بيكبسوا إرسال */
 const kind = p => p.fem ? (p.type === 'ممرض' ? 'ممرضة' : 'مرافقة') : p.type;
-const waUrl = p => 'https://wa.me/' + OFFICE_WA + '?text=' + encodeURIComponent(p
+const waUrl = p => 'https://wa.me/' + OFFICE_WA + '?text=' + encodeURIComponent((p
   ? `مرحبا، شفت صفحة «اطلب ممرض» وبدي أطلب: ${p.first} (${[kind(p), p.specialty, p.gov].filter(Boolean).join('، ')})`
-  : `مرحبا، شفت صفحة «اطلب ممرض» وبدي مساعدة أختار الأنسب${F.svc ? '. الخدمة: ' + (F.svc === 'زيارة' ? 'زيارة تمريضية' : F.svc) : ''}${F.gov ? '. المحافظة: ' + F.gov : ''}`);
+  : `مرحبا، شفت صفحة «اطلب ممرض» وبدي مساعدة أختار الأنسب${F.svc ? '. الخدمة: ' + (F.svc === 'زيارة' ? 'زيارة تمريضية' : F.svc) : ''}${F.gov ? '. المحافظة: ' + F.gov : ''}`) + '\nرقم الطلب: ' + refOf(p));
+/* رقم طلب قصير لكل اختيار، بالذاكرة بس. نفس الاختيار = نفس الرقم، فالكبسة مرتين ما بتعمل طلبين.
+   بيبلّش بـT عشان ما يتخربط مع أرقام الحالات (B) */
+const REFS = {}, SENT = {};
+const pickId = p => [p ? p.key : '', F.svc, F.gov, F.sex].join('|');
+const refOf = p => { const k = pickId(p); if (!REFS[k]) { let r; do r = 'T-' + (1000 + Math.floor(Math.random() * 9000)); while (Object.values(REFS).includes(r)); REFS[k] = r } return REFS[k] };
+/* سجل صغير بالخلفية: الواتساب أو الاتصال بيفتح لحاله وما بيستنى. بدون اسم ولا رقم الأهل */
+function record(via, p) {
+  try {
+    const ref = refOf(p); if (SENT[ref + via]) return; SENT[ref + via] = 1;
+    const d = { ref, via, service: F.svc || (p ? p.type : ''), gov: F.gov || (p ? p.gov : ''), sex: F.sex || (p ? (p.fem ? 'f' : 'm') : ''), key: p ? p.key : '', website: ($('#cw') || {}).value || '' };
+    if (window.__mock) { window.__mock('marketClick', [d]); return }
+    fetch(EXEC_URL, { method: 'POST', mode: 'no-cors', keepalive: true, credentials: 'omit', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'marketClick', args: [d] }) }).catch(() => { });
+  } catch (e) { }
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[data-via]'); if (a) record(a.dataset.via, ALL.find(p => p.key === a.dataset.k) || null) });
 const TEL = 'tel:+' + OFFICE_WA;
 const $ = s => document.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -82,6 +99,7 @@ const digits = v => String(v || '').replace(/[\u0660-\u0669]/g, d => d.charCodeA
 const dayName = d => { const p = String(d || '').split('-').map(Number); return p.length === 3 ? ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + ' ' + p[2] + '/' + p[1] : '' };
 const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
 const GOVS = ['عمان', 'الزرقاء', 'إربد', 'البلقاء', 'مادبا', 'المفرق', 'جرش', 'عجلون', 'الكرك', 'الطفيلة', 'معان', 'العقبة'];
+const COVER = ['عمان', 'الزرقاء'];   // برّاهم: الطلب بينسجّل عادي وما بينرفض
 const SVC = [['مرافق', 'مرافق/ة'], ['ممرض', 'ممرض/ة'], ['زيارة', 'زيارة تمريضية']];
 let ALL = [], PH = {}, F = { svc: '', sex: '', gov: '' };
 const phSafe = u => /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(u || '') ? u : '';
@@ -103,15 +121,16 @@ function render() {
     ${chips('fs', SVC, F.svc)}
     <div class="g2"><select id="fg" aria-label="المحافظة"><option value="">كل المحافظات</option>${GOVS.map(g => `<option ${F.gov === g ? 'selected' : ''}>${g}</option>`).join('')}</select>
       <select id="fx" aria-label="رجال أو نساء"><option value="">رجال ونساء</option><option value="m" ${F.sex === 'm' ? 'selected' : ''}>رجال</option><option value="f" ${F.sex === 'f' ? 'selected' : ''}>نساء</option></select></div>
+    ${F.gov && !COVER.includes(F.gov) ? `<div class="card out" id="out" role="status">📍 خدمتنا هلأ بعمّان والزرقاء، بس اطلب من ${esc(F.gov)} عادي: ابعتلنا على الواتساب ونحنا بنحكيك 🤍</div>` : ''}
     <div style="margin-top:12px">${list.length ? list.map(p => `<div class="card p">${phSafe(PH[p.key]) ? `<img class="av ph" src="${phSafe(PH[p.key])}" alt="صورة ${esc(p.first)}">` : `<div class="av">${esc(p.first.slice(0, 1))}</div>`}
       <div class="grow"><b>${esc(p.first)}</b><div class="mut">${esc(kind(p))}${p.specialty ? ' · ' + esc(p.specialty) : ''}${p.gov ? ' · ' + esc(p.gov) : ''}${p.rating ? ` · <span style="white-space:nowrap"><span class="star">★</span> ${p.rating}</span>` : ''}</div>
       <span class="tag ${p.free ? 'free' : 'busy'}">${p.free ? 'متاح' : p.freeFrom ? 'متاح بعد ' + esc(dayName(p.freeFrom)) : 'مشغول هلأ'}</span></div>
-      <div class="acts"><a class="btn sm wa" data-wa="${esc(p.key)}" href="${esc(waUrl(p))}" target="_blank" rel="noopener noreferrer" aria-label="اطلب ${esc(p.first)} على الواتساب">اطلب</a>
-        <a class="btn sm ghost" href="${TEL}" aria-label="اتصل بالمركز">📞 اتصل</a></div></div>`).join('')
+      <div class="acts"><a class="btn sm wa" data-wa="${esc(p.key)}" data-via="واتساب" data-k="${esc(p.key)}" href="${esc(waUrl(p))}" target="_blank" rel="noopener noreferrer" aria-label="اطلب ${esc(p.first)} على الواتساب">اطلب</a>
+        <a class="btn sm ghost" data-via="اتصال" data-k="${esc(p.key)}" href="${TEL}" aria-label="اتصل بالمركز">📞 اتصل</a></div></div>`).join('')
       : `<div class="card mut">ما في حدا ظاهر بهالاختيار هلأ، بس عنا طاقم أكبر. اطلب ونحنا بنلاقيلك الأنسب.</div>`}</div>
     <div class="card"><h3>مش عارف مين تختار؟</h3><div class="mut">احكيلنا عن المريض ونحنا بنختارلك الأنسب.</div>
-      <a class="btn wa full" style="margin-top:12px" id="anyWa" href="${esc(waUrl(null))}" target="_blank" rel="noopener noreferrer">احكينا واتساب</a>
-      <a class="btn ghost full" style="margin-top:8px" href="${TEL}">📞 اتصل بالمركز</a>
+      <a class="btn wa full" style="margin-top:12px" id="anyWa" data-via="واتساب" href="${esc(waUrl(null))}" target="_blank" rel="noopener noreferrer">احكينا واتساب</a>
+      <a class="btn ghost full" style="margin-top:8px" data-via="اتصال" href="${TEL}">📞 اتصل بالمركز</a>
       <button class="lnk" id="any">أو اترك رقمك ونحنا بنحكيك</button></div>
     <div class="card trust"><div>✅ كل الطاقم مفحوص ومتعاقد مع بلسم الشفاء</div><div>✅ إذا غاب حدا، بنبعت بديل</div><div>✅ تقرير يومي عن المريض بيوصلكم</div><div>✅ العقد والدفع مع الشركة مباشرة</div></div>`;
   $('#fs').querySelectorAll('.chip').forEach(b => b.onclick = () => { F.svc = F.svc === b.dataset.v ? '' : b.dataset.v; render() });
@@ -170,7 +189,7 @@ async function boot() {
   }
   else $('#app').innerHTML = `<div class="card"><h3>ما قدرنا نفتح القائمة</h3><div class="mut">${esc((r && r.error) || '')}</div>
     <button class="btn full" style="margin-top:12px" onclick="boot()">جرّب كمان مرة</button>
-    <a class="btn gold full" style="margin-top:8px" href="https://wa.me/${OFFICE_WA}" target="_blank" rel="noopener noreferrer">احكينا واتساب</a></div>`;
+    <a class="btn gold full" style="margin-top:8px" data-via="واتساب" href="${esc(waUrl(null))}" target="_blank" rel="noopener noreferrer">احكينا واتساب</a></div>`;
 }
 boot();
 </script>
