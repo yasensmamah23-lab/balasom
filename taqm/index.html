@@ -57,6 +57,8 @@ textarea{min-height:80px;resize:vertical}
 .chk{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:15px;color:var(--ink)}
 .chk input{width:24px;min-height:24px;height:24px;margin-top:2px;flex-shrink:0}
 .allergy{color:var(--red)}
+.phw{display:flex;align-items:center;gap:14px;margin:10px 0}
+.phw img,.phw div.ph0{width:88px;height:88px;border-radius:50%;object-fit:cover;background:#eef2f8;flex:none;display:flex;align-items:center;justify-content:center;font-size:34px}
 main a[href^="tel"]{display:inline-block;min-height:40px;line-height:40px;color:var(--navy);font-weight:700}
 </style>
 </head>
@@ -228,13 +230,68 @@ function tabRep() {
   };
 }
 
+/* صورتي (اختيارية): بتنقص مربعة وبتصغر على الموبايل قبل ما تنبعت، وما بتطلع للأهل إلا بعد موافقة المركز */
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = url });
+    const w = im.naturalWidth, h = im.naturalHeight, s = Math.min(w, h); if (s < 150) throw new Error('small');
+    for (const px of [320, 240]) {
+      const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, px, px);
+      g.drawImage(im, (w - s) / 2, h > w ? (h - s) * .25 : 0, s, s, 0, 0, px, px);   // بالطول: الوجه عادةً فوق
+      for (const q of [.82, .7, .55, .4]) { const d = c.toDataURL('image/jpeg', q); if (d.length <= 39000) return d }
+    }
+    throw new Error('big');
+  } finally { URL.revokeObjectURL(url) }
+}
+async function photoCard(msg, good) {
+  const box = () => $('#phc'); if (!box()) return;
+  const r = await server('staffPhoto', tok.get(), 'get'); if (!box()) return;
+  if (r && r.auth) { tok.set(null); return showLogin(r.error) }
+  if (!r || !r.ok || !r.data) { box().style.display = 'none'; return }
+  let pic = ''; const live = r.data.live, wait = r.data.pending, cur = wait || live;
+  box().innerHTML = `<h3>صورتي <span class="mut">(اختياري)</span></h3>
+    <div class="phw">${cur ? `<img id="phi" src="${esc(cur)}" alt="صورتي">` : '<div class="ph0" id="phi">👤</div>'}<div class="mut" id="pht">${wait ? '⏳ بانتظار موافقة المركز' + (live ? '. صورتك القديمة لسا ظاهرة.' : '.') : live ? '✓ صورتك معتمدة' : 'حط صورة واضحة لوجهك. الأهل بيرتاحوا أكثر لما يشوفوها.'}</div></div>
+    <input type="file" id="phf" accept="image/*" style="display:none">
+    <button class="btn ${cur ? 'ghost' : ''}" id="php">${cur ? 'غيّر الصورة' : 'اختار صورة'}</button>
+    <div id="phs" style="display:none"><label class="chk"><input type="checkbox" id="pha"> <span>موافق إنه صورتي تطلع للأهل بصفحة «اطلب ممرض». وبقدر أشيلها بأي وقت.</span></label>
+      <button class="btn" id="phgo">ابعت الصورة</button></div>
+    <div id="phe">${msg ? `<div class="${good ? 'okbox' : 'err'}" style="margin-top:12px">${esc(msg)}</div>` : ''}</div>
+    ${cur ? '<button class="btn ghost" id="phd" style="color:var(--red)">شيل صورتي</button>' : ''}`;
+  const err = t => { $('#phe').innerHTML = t ? '<div class="err">' + esc(t) + '</div>' : '' };
+  $('#php').onclick = () => $('#phf').click();
+  $('#phf').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; err('');
+    try { pic = await shrink(f) } catch (x) { return err(x && x.message === 'small' ? 'الصورة صغيرة كثير، اختار صورة أوضح' : 'ما قدرنا نفتح الصورة، جرّب صورة ثانية') }
+    const i = document.createElement('img'); i.id = 'phi'; i.alt = 'صورتي'; i.src = pic; $('#phi').replaceWith(i);
+    $('#pht').textContent = 'هيك رح تطلع. إذا عجبتك، ابعتها.'; $('#phs').style.display = ''; $('#php').className = 'btn ghost'; $('#php').textContent = 'اختار غيرها';
+  };
+  $('#phgo').onclick = async () => {
+    if (!$('#pha').checked) return err('لازم توافق إنه صورتك تطلع للأهل');
+    const b = $('#phgo'); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    const x = await server('staffPhoto', tok.get(), 'set', { img: pic, agree: true });
+    if (x && x.auth) { tok.set(null); return showLogin(x.error) }
+    if (x && x.ok) return photoCard('وصلت الصورة ✅ بتطلع بعد موافقة المركز.', true);
+    b.disabled = false; b.textContent = 'ابعت الصورة'; err((x && x.error) || 'ما انبعتت، جرّب كمان شوي');
+  };
+  if ($('#phd')) $('#phd').onclick = async () => {
+    if (!confirm('نشيل صورتك؟')) return;
+    $('#phd').disabled = true; const x = await server('staffPhoto', tok.get(), 'del');
+    if (x && x.auth) { tok.set(null); return showLogin(x.error) }
+    if (x && x.ok) return photoCard('انشالت الصورة.', true);
+    $('#phd').disabled = false; err((x && x.error) || 'ما انشالت، جرّب كمان شوي');
+  };
+}
+
 function menu() {
   $('#app').innerHTML = `<h2>حسابي</h2><div class="card"><div class="row"><span>الاسم</span><span>${esc(D.me.name)}</span></div><div class="row"><span>الإدارة</span><span><a href="tel:${esc(D.office)}" dir="ltr">${esc(D.office)}</a></span></div></div>
+    <div class="card" id="phc"><span class="spin"></span></div>
     <div class="card"><h3>غيّر الرمز</h3>
       <label>الرمز الحالي</label><input id="op" type="password" inputmode="numeric" maxlength="6" dir="ltr">
       <label>الرمز الجديد (6 أرقام)</label><input id="np" type="password" inputmode="numeric" maxlength="6" dir="ltr">
       <div id="perr"></div><button class="btn" id="cp">غيّر الرمز</button></div>
     <button class="btn ghost" id="back">→ رجوع</button><button class="btn ghost" id="out" style="color:var(--red)">خروج</button>`;
+  photoCard();
   $('#back').onclick = () => CUR ? show() : (D.cases.length === 1 ? openCase(D.cases[0].id) : home());
   $('#out').onclick = () => { const t = tok.get(); tok.set(null); if (t) server('staffLogout', t); showLogin() };
   $('#cp').onclick = async () => {
