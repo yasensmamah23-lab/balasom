@@ -411,6 +411,7 @@ function calcPrice(table, type, shift, days) {
 /* ============ الرمز السريع (4 أرقام على هالموبايل بس) ============ */
 // بينطلب كل ما ينفتح التطبيق، وإذا ضل بالخلفية أكثر من 5 دقايق. الرمز ما بينحفظ، بس بصمته.
 // 5 محاولات غلط = خروج ودخول بكلمة السر. «نسيت الرمز» = دخول بكلمة السر واختيار رمز جديد.
+const PIN_ON = false;   // ⚠️ موقّف مؤقتاً بطلب ياسين (31/12/2026). لإرجاعه: true. رموز الأجهزة بتضل محفوظة
 const PIN_AWAY = 5 * 60000, PIN_TRIES = 5;
 let PIN_OK = false, PIN_HID = 0;
 const pinGet = () => { try { return JSON.parse(localStorage.getItem('pin') || 'null') } catch (e) { return null } };
@@ -458,7 +459,7 @@ function pinScreen(mode) {
 function pinForget(L) { try { localStorage.removeItem('pin'); localStorage.removeItem('pinTry') } catch (e) { } if (L) L.remove(); PIN_OK = false; logoutLocal(); toast('ادخل بكلمة السر، وبعدها اختار رمز جديد') }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { PIN_HID = Date.now(); return }
-  if (PIN_HID && Date.now() - PIN_HID > PIN_AWAY && S.token && pinGet() && PIN_OK && !document.getElementById('lock')) { PIN_OK = false; pinScreen('ask') }
+  if (PIN_ON && PIN_HID && Date.now() - PIN_HID > PIN_AWAY && S.token && pinGet() && PIN_OK && !document.getElementById('lock')) { PIN_OK = false; pinScreen('ask') }
   PIN_HID = 0;
 });
 function logoutLocal() { memClear(); S.token = null; S.boot = null; S.dirty = false; S.k = (S.k || 0) + 1; document.querySelectorAll('.modal-bg').forEach(m => m.remove()); try { localStorage.removeItem('bt') } catch (e) { } showLogin() }
@@ -482,7 +483,7 @@ function showLogin() {
 }
 async function start() {
   if (!S.token) return showLogin();
-  if (!PIN_OK && !(await pinScreen(pinGet() ? 'ask' : 'set'))) return;
+  if (PIN_ON && !PIN_OK && !(await pinScreen(pinGet() ? 'ask' : 'set'))) return;
   if (S.token) memFetch('getDashboard').then(h => { h.now = 1 }).catch(() => { });   // مع بيانات الدخول بنفس الوقت، مش وراها
   try { S.boot = await call('getBoot') } catch (e) { return viewErr(e, S.k) }
   $('#hdr').style.display = ''; $('#nav').style.display = ''; $('#fab').style.display = '';
