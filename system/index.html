@@ -233,6 +233,11 @@ const fmt = v => (Math.round(n(v) * 100) / 100).toLocaleString('en-US');
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) };
 const addDays = (s, k) => { if (!s) return ''; const p = s.split('-').map(Number); const d = new Date(Date.UTC(p[0], p[1] - 1, p[2])); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10) };
 const SVC = { companion: 'مرافق', nurse: 'ممرض', visit: 'زيارة' };
+/* النوع بيبيّن رجل أو ست، وهيك بتطلع بصفحة «اطلب ممرض». نوع قديم بشكل ثاني بيضل زي ما هو لحد ما حدا يغيّره */
+const STAFF_TYPES = ['ممرض', 'ممرضة', 'مرافق', 'مرافقة'];
+const typeOpts = t => (t && STAFF_TYPES.indexOf(t) < 0 ? [t] : []).concat(STAFF_TYPES);
+const typeIs = (t, k) => k === 'مرافق' ? /مرافق/.test(t || '') : /ممرض/.test(t || '');
+const isFem = a => /أنثى|انثى|female/i.test(a.gender || '') || (!a.gender && /ممرضة|مرافقة/.test(a.typeRaw || ''));
 
 function toast(t, err) { const d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), err ? 4500 : 2600) }
 
@@ -554,6 +559,11 @@ async function viewDash() {
     $('#mkBox').querySelectorAll('[data-mk]').forEach(b => b.onclick = () => mkReqOpen(l[+b.dataset.mk]));
   };
   mkCall('get').then(x => { mk = x; showMk() }).catch(() => { });
+  phCall('list').then(l => {
+    if (k !== S.k || !$('#phDash') || !l || !l.length) return;
+    $('#phDash').innerHTML = l.map(s => `<div class="alert gold" data-pw="${esc(s.id)}"><span>📷</span><span>${esc(s.name)} بعت صورته — شوفها ووافق</span></div>`).join('');
+    $('#phDash').querySelectorAll('[data-pw]').forEach(b => b.onclick = () => go('staffOne', b.dataset.pw));
+  }).catch(() => { });
   const ep = EPOCH;
   expCall('list', { month: mon }).then(x => { expT = n(x.total); if (ep === EPOCH) MEM.set(eKey, { at: Date.now(), raw: String(expT) }); showExp() }).catch(e => { expErr = e; showExp() });
   if (new Date().getHours() >= MISS_HOUR) officeCall('missing').then(x => { miss = x; showMiss() }).catch(() => { });
@@ -579,7 +589,7 @@ function paintDash(d, expNow) {
   const conv = {}; d.bySourceConv.forEach(x => conv[x.k] = x.n);
   $('#app').innerHTML = `
     <h2>أهلاً ${esc(S.boot.me.name.split(' ')[0])} 🤍</h2>
-    <h3>التنبيهات (${d.alerts.length})</h3><div id="mkBox"></div><div id="missBox"></div>${al}
+    <h3>التنبيهات (${d.alerts.length})</h3><div id="mkBox"></div><div id="phDash"></div><div id="missBox"></div>${al}
     <div class="card"><h3 style="margin-top:0">الحالات الشغّالة</h3>${d.active.length ? d.active.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.svc)} — ${esc(c.staffName || 'بدون طاقم')} — ${esc(endLbl(c.endDate))}</div></div><button class="btn wa sm" style="flex-shrink:0" data-q="${esc(c.id)}">تقرير اليوم</button></div>`).join('') : '<div class="mut">ما في حالات شغّالة</div>'}</div>
     <div class="row" style="margin:16px 0 8px"><h3 class="grow" style="margin:0">أرقام شهر ${esc(d.month)}</h3><button class="btn ghost sm" id="msum">📊 ملخص الشهر</button></div>
     <div class="kpis">
@@ -646,6 +656,16 @@ function mkCall(action, p) {
       if (r && r.auth) { logoutLocal(); return rej(new Error(r.error)) }
       rej(new Error(r ? r.error : 'خطأ'))
     }).withFailureHandler(e => rej(e)).marketAdmin(S.token, action, p || {});
+  })
+}
+function phCall(action, p) {
+  return new Promise((res, rej) => {
+    if (!window.google || !google.script) return rej(new Error('افتح النظام من رابطه'));
+    google.script.run.withSuccessHandler(r => {
+      if (r && r.ok) return res(r.data);
+      if (r && r.auth) { logoutLocal(); return rej(new Error(r.error)) }
+      rej(new Error(r ? r.error : 'خطأ'))
+    }).withFailureHandler(e => rej(e)).photoAdmin(S.token, action, p || {});
   })
 }
 const mkSoon = e => /marketAdmin|not (a )?function|not defined|غير معروف|unknown/i.test(String(e && e.message || e || ''));
@@ -1127,7 +1147,7 @@ async function viewApps(arg) {
       : `<div class="card empty">${items.length ? 'ما في حدا بهالفلتر' : 'ما في متقدمين بالشيت لسا'}</div>`;
     const by = key => items.find(a => a.key === key);
     $('#al').querySelectorAll('[data-so]').forEach(b => b.onclick = () => go('staffOne', b.dataset.so));
-    $('#al').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = by(b.dataset.add); staffForm({ name: a.name, phone: latDigits(a.phone), type: a.type || (want === 'nurse' ? 'ممرض' : 'مرافق'), area: a.area, specialty: [a.typeRaw, a.exp ? 'خبرة ' + a.exp : ''].filter(Boolean).join(' — '), active: 'نعم' }) });
+    $('#al').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = by(b.dataset.add); staffForm({ name: a.name, phone: latDigits(a.phone), type: (a.type || (want === 'nurse' ? 'ممرض' : 'مرافق')) + (isFem(a) ? 'ة' : ''), area: a.area, specialty: [a.typeRaw, a.exp ? 'خبرة ' + a.exp : ''].filter(Boolean).join(' — '), active: 'نعم' }) });
     $('#al').querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const a = by(b.dataset.more); modal(`<h3>${esc(a.name)}</h3><dl class="kv">${(a.extra || []).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><button class="btn ghost full" style="margin-top:12px" id="mx">سكّر</button>`, (m, close) => { m.querySelector('#mx').onclick = close }) });
     $('#al').querySelectorAll('[data-h]').forEach(b => b.onclick = async () => {
       const a = by(b.dataset.h); b.disabled = true;
@@ -1238,6 +1258,18 @@ async function mkStaff(s) {
     };
   };
   paint();
+}
+/* الصورة الشخصية: الشخص بيبعتها من صفحة الطاقم، والمكتب بيوافق قبل ما تطلع للأهل */
+async function phBox(s) {
+  const k = S.k, box = () => k === S.k && $('#phStaff');
+  let f = null; try { f = await phCall('get', { staffId: s.id }) } catch (e) { }
+  if (!box()) return;
+  if (!f) { box().style.display = 'none'; return }
+  const pic = f.pending || f.live, im = pic ? `<img src="${esc(pic)}" alt="" style="width:88px;height:88px;border-radius:50%;object-fit:cover;flex:none">` : '';
+  box().innerHTML = `<div class="row">${im}<div class="grow"><b>📷 الصورة الشخصية</b><div class="mut">${f.pending ? 'بعتها ووافق تطلع للأهل. بانتظار موافقتك.' : f.live ? 'معتمدة. بتطلع للأهل إذا كان ظاهر بصفحة «اطلب ممرض».' : 'ما في صورة. بيحطها بنفسه من صفحة الطاقم ← ⋯ ← صورتي.'}</div></div></div>
+    ${f.pending ? '<div class="btns" style="margin-top:10px"><button class="btn gold sm" id="phOk">وافق عليها</button><button class="btn ghost sm" id="phNo">مش مناسبة</button></div>' : f.live ? '<div class="btns" style="margin-top:10px"><button class="btn ghost sm" id="phDel">شيل الصورة</button></div>' : ''}`;
+  const on = (q, a, msg, ask) => { const b = $(q); if (b) b.onclick = async () => { if (ask && !confirm(ask)) return; box().querySelectorAll('button').forEach(x => x.disabled = true); try { await act(() => phCall(a, { staffId: s.id, img: a === 'ok' ? f.pending : undefined }), msg) } catch (e) { } phBox(s) } };
+  on('#phOk', 'ok', 'الصورة معتمدة ✅'); on('#phNo', 'no', 'انرفضت الصورة'); on('#phDel', 'del', 'انشالت الصورة', 'نشيل الصورة؟');
 }
 async function tqBox(s) {
   const box = $('#tqBox'); if (!box) return;
@@ -1666,7 +1698,7 @@ async function viewStaff() {
 function paintStaff(list) {
   const render = () => {
     const q = (S.sq || '').trim();
-    const rows = list.filter(s => S.staffFilter === 'الكل' || (S.staffFilter === 'متاح' ? (!s.busyCase && s.active !== 'لا') : S.staffFilter === 'موقوف' ? s.active === 'لا' : s.type === S.staffFilter))
+    const rows = list.filter(s => S.staffFilter === 'الكل' || (S.staffFilter === 'متاح' ? (!s.busyCase && s.active !== 'لا') : S.staffFilter === 'موقوف' ? s.active === 'لا' : typeIs(s.type, S.staffFilter)))
       .filter(s => !q || [s.name, s.phone, s.area, s.specialty].join(' ').indexOf(q) >= 0);
     $('#sl').innerHTML = rows.length ? rows.map(s => `<div class="card list-card" data-s="${esc(s.id)}"><div class="row"><b class="grow">${esc(s.name)}</b>${s.active === 'لا' ? '<span class="pill">موقوف</span>' : s.busyCase ? '<span class="pill gold">مشغول</span>' : '<span class="pill green">متاح</span>'}</div>
       <div class="mut">${esc(s.type)} — ${esc(s.area || '')} ${s.rating ? '— ' + '⭐'.repeat(n(s.rating)) : ''}</div>${s.specialty ? `<div class="mut">${esc(s.specialty)}</div>` : ''}</div>`).join('') : '<div class="empty">ما في حدا</div>';
@@ -1687,7 +1719,7 @@ function paintStaff(list) {
 function staffForm(s) {
   const F = (k, l, t) => `<label>${l}</label><input data-k="${k}" type="${t || 'text'}" value="${esc(s[k] || '')}">`;
   modal(`<h3>${s.id ? 'تعديل' : 'إضافة'} ممرض/مرافق</h3>${F('name', 'الاسم')}${F('phone', 'الرقم', 'tel')}
-    <div class="g2"><div><label>النوع</label><select data-k="type">${['ممرض', 'مرافق'].map(x => `<option ${s.type === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div><div>${F('area', 'المنطقة')}</div></div>
+    <div class="g2"><div><label>النوع</label><select data-k="type">${typeOpts(s.type).map(x => `<option ${s.type === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div>${F('area', 'المنطقة')}</div></div>
     ${F('specialty', 'التخصص / الخبرة')}<div class="g2"><div>${F('licenseNo', 'رقم المزاولة')}</div><div>${F('licenseExpiry', 'انتهاء المزاولة', 'date')}</div></div>
     <div class="g2"><div><label>التقييم</label><select data-k="rating"><option value=""></option>${[1, 2, 3, 4, 5].map(i => `<option value="${i}" ${String(s.rating) === String(i) ? 'selected' : ''}>${'⭐'.repeat(i)}</option>`).join('')}</select></div>
     <div><label>شغّال معنا؟</label><select data-k="active">${['نعم', 'لا'].map(x => `<option ${(s.active || 'نعم') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
@@ -1719,12 +1751,13 @@ function paintStaffOne(d) {
       <dt>التخصص</dt><dd>${esc(s.specialty)}</dd><dt>المزاولة</dt><dd>${esc(s.licenseNo || '')} ${lic}</dd><dt>التقييم</dt><dd>${s.rating ? '⭐'.repeat(n(s.rating)) : '—'}</dd><dt>شغّال معنا</dt><dd>${esc(s.active)}</dd>${s.notes ? `<dt>ملاحظات</dt><dd>${esc(s.notes)}</dd>` : ''}</dl>
       <div class="btns" style="margin-top:10px">${s.phone ? `<a class="btn wa sm" target="_blank" href="https://wa.me/${waNum(s.phone)}">واتساب</a>` : ''}${s.idFile ? '<button class="btn ghost sm" id="vi">🪪 الهوية</button>' : ''}${s.licenseFile ? '<button class="btn ghost sm" id="vl">📄 المزاولة</button>' : ''}</div></div>
     <div class="card" id="mkStaff"><div class="mut">🌐 صفحة «اطلب ممرض»…</div></div>
+    <div class="card" id="phStaff"><div class="mut">📷 الصورة الشخصية…</div></div>
     <div class="card" id="tqBox"><div class="mut">🔑 صفحة الطاقم… <span class="spin" style="width:16px;height:16px;border-width:2px"></span></div></div>
     <h3>حالاته</h3><div class="card">${d.cases.length ? d.cases.map(c => `<div class="item list-card" data-c="${esc(c.id)}"><div class="grow"><b>${esc(c.ptName)}</b><div class="mut">${esc(c.startDate)} ← ${esc(c.endDate)}</div></div><span class="pill s-${esc(c.status)}">${esc(c.status)}</span></div>`).join('') : '<div class="mut">ما في حالات</div>'}</div>
     <h3>اللي انصرفله</h3><div class="card">${d.payouts.length ? d.payouts.map(o => `<div class="item"><div class="grow">${esc(dLbl(o.date))} — حالة ${esc(o.caseId)}</div><b>${fmt(o.amount)}</b></div>`).join('') : '<div class="mut">ما في</div>'}</div>
     ${d.repl.length ? `<h3>استبدالات</h3><div class="card">${d.repl.map(r => `<div class="item"><div class="grow">${esc(r.date)} — حالة ${esc(r.caseId)} ${r.fromStaffId === id ? '(انسحب)' : '(استلم)'}<div class="mut">${esc(r.reason)}</div></div></div>`).join('')}</div>` : ''}`;
   $('#ed').onclick = () => staffForm(s);
-  tqBox(s); mkStaff(s);
+  tqBox(s); mkStaff(s); phBox(s);
   if ($('#vi')) $('#vi').onclick = () => viewFile(s.idFile);
   if ($('#vl')) $('#vl').onclick = () => viewFile(s.licenseFile);
   $('#app').querySelectorAll('[data-c]').forEach(e => e.onclick = () => { S.caseTab = 'sum'; go('case', e.dataset.c) });
