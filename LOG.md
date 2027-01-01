@@ -1,6 +1,13 @@
 # سجل تحسين نظام المتابعة
 بيانات الفحص كلها وهمية. التشغيل: `SYS=/path/to/system/index.html python3 test_report.py` و`python3 test_screens.py` و`python3 test_app.py` (فحص التطبيق: تنزيل، كاش، بدون نت، رجوع، خلوص الجلسة) و`python3 test_quick.py` (الحالة السريعة) و`python3 test_search.py` (البحث بالحالات) و`python3 test_phone.py` (رقم الواتساب بالنموذج) و`python3 test_money.py` (الدفعات ودفعات الطاقم) و`python3 test_prepay.py` (دفعوا مقدماً) و`python3 test_desktop.py` (وضع سطح المكتب والتنبيهات المجمّعة) و`python3 test_apps.py` (المتقدمين) و`python3 test_privacy.py` (الخصوصية) و`python3 test_fu.py` (المتابعة والشكاوى) و`python3 test_sched.py` (أيام الدوام بالحالة) و`python3 test_area.py` (المنطقة وملف العقد) و`python3 test_pin.py` (الرمز السريع؛ الفحوصات الثانية بتدخل الرمز الوهمي 1357 لحالها) و`python3 test_exp.py` (مصاريف المكتب) و`python3 test_office.py` (أدوات المكتب) و`node apps-script/harness_app.js` و`node apps-script/harness_exp.js` و`node apps-script/harness_office.js` (بدهم playwright وChrome).
 
+## ⏳ 02/01/2027 — «🧾 كشف حساب»: جاهز بفرع `case-statement`، ناطر دمج ياسين
+- `system/index.html` بس. زر بملخص الحالة (`stmt`) وزر «كشف كامل» بقائمة الحالات (`stmtAll`)، وصورة PNG بتنرسم على الجهاز (canvas).
+- الأرقام من `fin` تبع `getCase` زي ما هي. الكشف الكامل بيطلب `getCase` لكل حالة (4 مع بعض). إذا كثرت الحالات، بيلزمه طلب واحد بالسيرفر.
+- «الحالية» = شغّال أو مؤكد، أو عليها ضايل (أهل أو طاقم). الاستفسار مش بالكشف، والملغي بس إذا اندفع عليه.
+- فيه الأجرة والربح: للمكتب بس. نسخة للأهل مش معمولة (بدها موافقة ياسين).
+- الفحص: `test_stmt.py` ببيانات وهمية. مش مجرّب على موبايل حقيقي ولا على النظام الحقيقي.
+
 ## ✅ 01/01/2027 — «📊 جاهزية عمّان والزرقاء»: انتشرت 2/1 (من فرع `ready-count`)
 **شو انعمل:** `system/index.html` بس، 45 سطر انضافوا وما انشال ولا سطر.
 - بأول شاشة الطاقم زر مسكّر (btn) بيفتح الجدول: ممرضات، ممرضين، مرافقات، مرافقين × عمّان والزرقاء. بكل خانة: بالطاقم · ظاهر · متاح، والهدف.
