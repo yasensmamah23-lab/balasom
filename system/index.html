@@ -148,6 +148,10 @@ html.phone .modal-bg{align-items:flex-end} html.phone .modal{border-radius:18px 
 /* التنبيهات مجمّعة حسب النوع */
 .agrp{margin-bottom:6px}.agrp>.alert{margin-bottom:0;align-items:center}.agrp .cnt{margin-inline-start:auto;background:#eef1f7;color:var(--navy);border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 .agrp .sub{display:none;padding:6px 14px 0 0}.agrp.open .sub{display:block}.agrp .sub .alert{font-size:13px;padding:7px 9px}
+/* جاهزية عمّان والزرقاء */
+#rdy table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}#rdy th,#rdy td{padding:7px 3px;text-align:center;border-bottom:1px solid var(--line);vertical-align:top}
+#rdy th:first-child,#rdy td:first-child{width:62px;text-align:right;font-weight:700;color:var(--navy);padding-right:0}#rdy td.low{background:#fdf0ee}
+#rdy .n3{display:flex}#rdy .n3 span{flex:1;min-width:0;font-size:11px;color:var(--mut)}#rdy .n3 b{display:block;font-size:16px;color:var(--ink)}#rdy .g{font-size:12px;color:var(--mut);margin-top:3px}#rdy .g .pill{margin-right:4px}
 .agrp .arr{color:var(--mut);font-size:12px;transition:transform .2s}.agrp.open .arr{transform:rotate(180deg)}
 /* ستارة الخصوصية: لما التطبيق يروح للخلفية، أسماء المرضى ما بتبين بقائمة التطبيقات المفتوحة */
 #veil{position:fixed;inset:0;z-index:9999;background:var(--navy);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#fff;font-size:15px}
@@ -1712,6 +1716,44 @@ function tabLog() {
 }
 
 /* ============ الطاقم ============ */
+/* جاهزية عمّان والزرقاء (PLATFORM القسم 4): الخانة اللي فيها أقل من 4 ظاهرين ومتاحين ما بنعلن عنها */
+const RDY = [['ممرضة', 'ممرضات', 10, 5], ['ممرض', 'ممرضين', 8, 4], ['مرافقة', 'مرافقات', 14, 7], ['مرافق', 'مرافقين', 8, 4]], RDY_MIN = 4;
+function rdyZone(area) {   // نفس mkZone_ بـMarket.gs
+  const nrm = x => String(x || '').replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ء/g, '').trim(), a = nrm(area), g = GOVS.find(x => a.indexOf(nrm(x)) === 0);
+  return !g ? 'none' : nrm(g) === 'عمان' ? 'amman' : nrm(g) === 'الزرقا' ? 'zarqa' : 'out';
+}
+/* show: {id: true} للظاهرين. null = ما منعرف مين ظاهر */
+function rdyCount(list, show) {
+  const r = { cells: {}, out: 0, none: 0, noType: 0 };
+  RDY.forEach(([t]) => ['amman', 'zarqa'].forEach(z => r.cells[t + z] = { all: 0, vis: 0, free: 0, ready: 0 }));
+  list.filter(s => s.active !== 'لا').forEach(s => {
+    const z = rdyZone(s.area); if (z === 'out' || z === 'none') { r[z]++; return }
+    const c = r.cells[String(s.type || '').trim() + z]; if (!c) { r.noType++; return }
+    const v = !!(show && show[s.id]), f = !s.busyCase;
+    c.all++; c.vis += v; c.free += f; c.ready += v && f;
+  });
+  return r;
+}
+/* wait: لسا ما وصل مين ظاهر */
+function rdyHtml(list, show, wait) {
+  const r = rdyCount(list, show);
+  const cell = (t, z, goal) => {
+    const c = r.cells[t + z], low = (show ? c.ready : c.free) < RDY_MIN;   // بدون «ظاهر»: إذا المتاح لحاله أقل من 4، أكيد ما بنعلن
+    return `<td data-r="${t}-${z}" class="${low ? 'low' : ''}"><div class="n3"><span><b>${c.all}</b>بالطاقم</span><span><b>${show ? c.vis : wait ? '…' : '—'}</b>ظاهر</span><span><b>${c.free}</b>متاح</span></div><div class="g">الهدف ${goal}${low ? ' <span class="pill red">ما بنعلن</span>' : ''}</div></td>`;
+  };
+  return `<table><tr><th></th><th>عمّان</th><th>الزرقاء</th></tr>${RDY.map(([t, l, a, z]) => `<tr><td>${l}</td>${cell(t, 'amman', a)}${cell(t, 'zarqa', z)}</tr>`).join('')}</table>
+    <div class="mut" id="rdyOut" style="margin-top:8px">محافظة ثانية: <b>${r.out}</b> · منطقته فاضية أو مش مفهومة: <b>${r.none}</b>${r.noType ? ` · نوعه مش محدد: <b>${r.noType}</b>` : ''}</div>
+    <div class="mut">«ما بنعلن»: أقل من ${RDY_MIN} ظاهرين ومتاحين بنفس الوقت.${!show && !wait ? ' ما قدرنا نعرف مين ظاهر، فالعلامة على المتاح بس.' : ''}</div>`;
+}
+function rdyBind(list, open) {
+  const b = $('#rdyB'), box = $('#rdyIn');
+  const set = o => {
+    b.setAttribute('aria-expanded', o); b.querySelector('.arr').textContent = o ? '▴' : '▾'; box.hidden = !o; if (!o) return;
+    const put = (show, wait) => { if (box.isConnected) box.innerHTML = rdyHtml(list, show, wait) };
+    put(null, true); mkCall('get').then(x => put(x && x.show || null)).catch(() => put(null));
+  };
+  b.onclick = () => set(box.hidden); if (open) set(true);
+}
 async function viewStaff() {
   await screen('listStaff', {}, paintStaff);
 }
@@ -1724,7 +1766,9 @@ function paintStaff(list) {
       <div class="mut">${esc(s.type)} — ${esc(s.area || '')} ${s.rating ? '— ' + '⭐'.repeat(n(s.rating)) : ''}</div>${s.specialty ? `<div class="mut">${esc(s.specialty)}</div>` : ''}</div>`).join('') : '<div class="empty">ما في حدا</div>';
     $('#sl').querySelectorAll('[data-s]').forEach(e => e.onclick = () => go('staffOne', e.dataset.s));
   };
+  const rdyOpen = !!($('#rdyIn') && !$('#rdyIn').hidden);   // تحديث الشاشة ما بيسكّر البطاقة
   $('#app').innerHTML = `<div class="row" style="margin-bottom:10px"><h2 class="grow">الطاقم (${list.length})</h2><button class="btn gold sm" id="adds">+ إضافة</button></div>
+    <div id="rdy" style="margin-bottom:10px"><button class="btn ghost full" id="rdyB" aria-expanded="false" aria-controls="rdyIn">📊 جاهزية عمّان والزرقاء <span class="arr" aria-hidden="true">▾</span></button><div class="card" id="rdyIn" style="margin:6px 0 0" hidden></div></div>
     <button class="btn gold full" id="toApps" style="margin-bottom:10px">📋 المتقدمين من فورم التوظيف</button>
     <input id="sq" placeholder="بحث: اسم، رقم، منطقة، تخصص…" value="${esc(S.sq || '')}" style="margin-bottom:8px">
     <div class="chips">${['الكل', 'متاح', 'ممرض', 'مرافق', 'موقوف'].map(s => `<button class="chip ${S.staffFilter === s ? 'on' : ''}" data-f="${s}">${s}</button>`).join('')}</div>
@@ -1732,6 +1776,7 @@ function paintStaff(list) {
   $('#sq').oninput = e => { S.sq = e.target.value; render() };
   $('#app').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.staffFilter = b.dataset.f; $('#app').querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); render() });
   $('#adds').onclick = () => staffForm({});
+  rdyBind(list, rdyOpen);
   $('#toApps').onclick = () => go('apps', '');
   if ($('#imp')) $('#imp').onclick = async () => { $('#imp').disabled = true; $('#imp').innerHTML = '<span class="spin"></span>'; try { const r = await act(() => call('importStaff')); toast('انضاف ' + r.added + ' شخص ✅'); viewStaff() } catch (e) { $('#imp').disabled = false; $('#imp').textContent = 'استيراد من شيت الموظفين' } };
   render();
