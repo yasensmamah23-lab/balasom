@@ -148,6 +148,9 @@ html.phone .modal-bg{align-items:flex-end} html.phone .modal{border-radius:18px 
 /* التنبيهات مجمّعة حسب النوع */
 .agrp{margin-bottom:6px}.agrp>.alert{margin-bottom:0;align-items:center}.agrp .cnt{margin-inline-start:auto;background:#eef1f7;color:var(--navy);border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 .agrp .sub{display:none;padding:6px 14px 0 0}.agrp.open .sub{display:block}.agrp .sub .alert{font-size:13px;padding:7px 9px}
+/* كشف الحساب */
+.stk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.stk div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.stk span{display:block;font-size:12px;color:var(--mut)}.stk b{font-size:19px;color:var(--navy)}
+.stt{width:100%;border-collapse:collapse;font-size:14px}.stt th,.stt td{padding:10px 3px;text-align:center;border-bottom:1px solid #f0ede4}.stt th{color:var(--mut);font-size:12px;font-weight:500}.stt th:first-child,.stt td:first-child{text-align:right;font-weight:500}.stt .low{color:var(--red);font-weight:700}.stt .ft td{font-weight:700;color:var(--navy);border:0;background:#fff3da}.stt tr[data-c]{cursor:pointer}
 /* جاهزية عمّان والزرقاء */
 #rdy table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}#rdy th,#rdy td{padding:7px 3px;text-align:center;border-bottom:1px solid var(--line);vertical-align:top}
 #rdy th:first-child,#rdy td:first-child{width:62px;text-align:right;font-weight:700;color:var(--navy);padding-right:0}#rdy td.low{background:#fdf0ee}
@@ -531,9 +534,9 @@ document.addEventListener('input', touched); document.addEventListener('click', 
 async function render(y) {
   const { v, arg } = SCR[LV - 1], k = S.k = (S.k || 0) + 1;
   S.view = v; $('#fab').style.display = S.token && (v === 'dash' || v === 'cases') ? '' : 'none';
-  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v || ((v === 'case' || v === 'form') && b.dataset.v === 'cases') || ((v === 'staffOne' || v === 'apps') && b.dataset.v === 'staff') || (v === 'exp' && b.dataset.v === 'dash')));
+  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v || (['case', 'form', 'stmt', 'stmtAll'].includes(v) && b.dataset.v === 'cases') || ((v === 'staffOne' || v === 'apps') && b.dataset.v === 'staff') || (v === 'exp' && b.dataset.v === 'dash')));
   window.scrollTo(0, 0); S.y = y || 0; $('#app').classList.remove('old');
-  await ({ dash: viewDash, cases: viewCases, case: viewCase, form: openCaseForm, staff: viewStaff, staffOne: viewStaffOne, apps: viewApps, exp: viewExp, settings: viewSettings })[v](arg);
+  await ({ dash: viewDash, cases: viewCases, case: viewCase, form: openCaseForm, staff: viewStaff, staffOne: viewStaffOne, apps: viewApps, exp: viewExp, stmt: viewStmt, stmtAll: viewStmtAll, settings: viewSettings })[v](arg);
   if (S.y && k === S.k) window.scrollTo(0, S.y);
 }
 function loading() { $('#app').innerHTML = '<div class="loading"><span class="spin"></span></div>' }
@@ -784,13 +787,109 @@ function paintCases(list) {
       ${c.total ? `<span>${c.remaining > 0.001 ? '<span class="pill red">ضايل ' + fmt(c.remaining) + '</span>' : '<span class="pill green">مدفوع</span>'}</span>` : ''}</div></div>`).join('') : '<div class="empty">ما في حالات</div>';
     $('#cl').querySelectorAll('[data-c]').forEach(e => e.onclick = () => { S.caseTab = 'sum'; go('case', e.dataset.c) });
   };
-  $('#app').innerHTML = `<h2>الحالات</h2>
+  $('#app').innerHTML = `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">الحالات</h2><button class="btn ghost sm" id="stAll">🧾 كشف كامل</button></div>
     <input id="q" placeholder="بحث: اسم، رقم، منطقة، ممرض…" value="${esc(S.q)}" style="margin-bottom:8px">
     <div class="chips">${['الكل', ...S.boot.statuses, 'عليها دين'].map(s => `<button class="chip ${S.filter === s ? 'on' : ''}" data-f="${esc(s)}">${esc(s)} (${counts[s] || 0})</button>`).join('')}</div>
     <div id="cl"></div>`;
+  $('#stAll').onclick = () => go('stmtAll');
   $('#q').oninput = e => { S.q = e.target.value; render() };
   $('#app').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.filter = b.dataset.f; $('#app').querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); render() });
   render();
+}
+
+/* ============ كشف الحساب (طلب ياسين 2/1/2027) ============ */
+/* قراءة بس: الأرقام نفسها اللي بيحسبها السيرفر بـgetCase (fin)، وما في أي حساب جديد ولا حفظ.
+   الكشف فيه أجرة الطاقم والربح، فهو للمكتب بس (ياسين ومهند)، مش للأهل ولا للطاقم. */
+const pos = v => Math.max(0, n(v));
+const stRow = d => ({ id: d.c.id, name: d.c.ptName || '(بدون اسم)', status: d.c.status, total: n(d.fin.total), paid: n(d.fin.paid), left: pos(d.fin.remaining), owed: n(d.fin.staffOwed), sPaid: n(d.fin.staffPaid), sLeft: pos(d.fin.staffLeft), profit: n(d.fin.profit) });
+const stOver = r => r.paid > r.total + 0.001 || r.sPaid > r.owed + 0.001;
+const OVER_NOTE = '⚠ في دفعة أكبر من المطلوب. راجع دفعات الحالة.';
+const INNER = 'داخلي: للمكتب بس. الربح قبل الإعلانات ومصاريف المكتب، وبعد ما يندفع كل الضايل.';
+function stOne(d) {
+  const { c, fin } = d, r = stRow(d), nm = id => ((d.staff || []).find(s => s.id === id) || {}).name || '—';
+  const svc = c.serviceType === 'visit' ? 'زيارة' + (c.visitProc ? ': ' + c.visitProc : '') : (SVC[c.serviceType] || '') + (c.shift ? (c.shift === '24' ? ' مقيم 24 ساعة' : ' ' + c.shift + ' ساعات') : '');
+  const sum = l => fmt(l.reduce((a, x) => a + n(x.amount), 0)), due = (fin.schedule || []).filter(i => i.left > 0.001);
+  const T = [{ title: 'الملخص', cols: ['', 'المطلوب', 'اندفع', 'الضايل'], red: 3, rows: [['على الأهل', fmt(r.total), fmt(r.paid), fmt(r.left)], ['للطاقم', fmt(r.owed), fmt(r.sPaid), fmt(r.sLeft)]] },
+    { title: 'دفعات الأهل', cols: ['التاريخ', 'الطريقة', 'المبلغ'], rows: d.payments.map(p => [dLbl(p.date), p.method || '—', fmt(p.amount)]), foot: ['المجموع', '', sum(d.payments)], none: 'ما في دفعات مسجّلة' }];
+  if (due.length) T.push({ title: 'دفعات ضايلة على الأهل', cols: ['الموعد', 'المبلغ', 'الضايل'], red: 2, rows: due.map(i => [dLbl(i.dueDate), fmt(i.amount), fmt(i.left)]) });
+  T.push({ title: 'دفعات الطاقم', cols: ['التاريخ', 'لمين', 'المبلغ'], rows: d.payouts.map(o => [dLbl(o.date), nm(o.staffId), fmt(o.amount)]), foot: ['المجموع', '', sum(d.payouts)], none: 'ما في دفعات مسجّلة' });
+  if (d.leaves.length) T.push({ title: 'أيام البدائل', cols: ['التاريخ', 'البديل', 'أجرته'], rows: d.leaves.map(l => [dLbl(l.date), nm(l.subStaffId), fmt(l.subPay)]) });
+  return { file: 'كشف حساب ' + r.name, title: 'كشف حساب', name: r.name, sub: [c.id, svc, nm(c.staffId) !== '—' ? nm(c.staffId) : 'بدون طاقم'].filter(Boolean).join(' · '), sub2: c.startDate ? 'من ' + dLbl(c.startDate) + (c.endDate && c.endDate !== c.startDate ? ' لحد ' + dLbl(c.endDate) : '') : '',
+    kpis: [['ربح المكتب', fmt(r.profit)], ['ضايل على الأهل', fmt(r.left)], ['ضايل للطاقم', fmt(r.sLeft)]], tables: T, notes: (stOver(r) ? [OVER_NOTE] : []).concat(INNER) };
+}
+function stFull(rows, lbl) {
+  const s = k => fmt(rows.reduce((a, r) => a + r[k], 0));
+  return { file: 'كشف حسابات الحالات', title: 'كشف حسابات الحالات', sub: `${lbl} (${rows.length})`, kpis: [['ربح المكتب', s('profit')], ['ضايل على الأهل', s('left')], ['ضايل للطاقم', s('sLeft')]],
+    tables: [{ title: 'الأهل', cols: ['الحالة', 'المطلوب', 'دفعوا', 'الضايل'], red: 3, ids: rows.map(r => r.id), rows: rows.map(r => [r.name, fmt(r.total), fmt(r.paid), fmt(r.left)]), foot: ['المجموع', s('total'), s('paid'), s('left')] },
+      { title: 'الطاقم وربح المكتب', cols: ['الحالة', 'الأجرة', 'استلم', 'الضايل', 'الربح'], red: 3, ids: rows.map(r => r.id), rows: rows.map(r => [r.name, fmt(r.owed), fmt(r.sPaid), fmt(r.sLeft), fmt(r.profit)]), foot: ['المجموع', s('owed'), s('sPaid'), s('sLeft'), s('profit')] }],
+    notes: (rows.some(stOver) ? ['⚠ في دفعة أكبر من المطلوب عند: ' + rows.filter(stOver).map(r => r.name).join('، ') + '.'] : []).concat(INNER) };
+}
+const stHtml = p => `<div class="mut">${esc(p.sub)}</div>${p.sub2 ? `<div class="mut">${esc(p.sub2)}</div>` : ''}
+  <div class="stk">${p.kpis.map(k => `<div><span>${esc(k[0])}</span><b>${esc(k[1])}</b></div>`).join('')}</div>
+  ${p.tables.map(t => `<h3>${esc(t.title)}</h3><div class="card">${t.rows.length ? `<table class="stt"><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${t.rows.map((r, i) => `<tr${t.ids ? ` data-c="${esc(t.ids[i])}"` : ''}>${r.map((v, j) => `<td${j === t.red && v !== '0' ? ' class="low"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}${t.foot ? `<tr class="ft">${t.foot.map(v => `<td>${esc(v)}</td>`).join('')}</tr>` : ''}</table>` : `<div class="mut">${esc(t.none || 'ما في')}</div>`}</div>`).join('')}
+  ${p.notes.map(x => `<div class="mut" style="margin:4px 2px">${esc(x)}</div>`).join('')}`;
+/* الصورة بتنرسم على الجهاز نفسه، وما بتنبعت لأي خدمة */
+async function stDraw(p) {
+  const F = (w, s) => `${w} ${s}px "IBM Plex Sans Arabic",Tahoma,sans-serif`;
+  try { await Promise.all([400, 500, 700].flatMap(w => ['كشف', '123'].map(t => document.fonts.load(F(w, 30), t)))) } catch (e) { }
+  const W = 1080, P = 44, cv = document.createElement('canvas'), x = cv.getContext('2d'), I = W - 2 * P, RH = 64, sp = (s, w, f) => { x.font = f; const o = ['']; String(s).split(' ').forEach(a => { const t = (o[o.length - 1] + ' ' + a).trim(); if (x.measureText(t).width > w && o[o.length - 1]) o.push(a); else o[o.length - 1] = t }); return o };
+  const head = p.name ? [p.name] : [], subs = [p.sub, p.sub2].filter(Boolean).flatMap(s => sp(s, I, F(400, 27))), nts = p.notes.flatMap(s => sp(s, I, F(400, 25)));
+  const H = 150 + head.length * 56 + subs.length * 40 + 24 + 130 + p.tables.reduce((a, t) => a + 84 + RH * (t.rows.length ? t.rows.length + 1 + (t.foot ? 1 : 0) : 1), 0) + 40 + nts.length * 38 + 30;
+  cv.width = W; cv.height = H; x.direction = 'rtl'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  const tx = (s, X, Y, f, c, al, mw) => { x.font = f; x.fillStyle = c; x.textAlign = al || 'right'; s = String(s); if (mw && x.measureText(s).width > mw) { while (s && x.measureText(s + '…').width > mw) s = s.slice(0, -1); s += '…' } x.fillText(s, X, Y) };
+  const box = (X, Y, w, h, c) => { x.fillStyle = c; x.beginPath(); x.roundRect ? x.roundRect(X, Y, w, h, 12) : x.rect(X, Y, w, h); x.fill() };
+  const R = W - P, navy = '#0D3264', mut = '#5b6475'; let y = P;
+  tx(p.title, R, y + 44, F(700, 48), navy); box(P, y, 270, 92, navy); const td = today().split('-').map(Number);
+  tx(dayName(today()).split(' ')[0], P + 135, y + 28, F(500, 25), '#fff', 'center'); tx(`${td[2]}/${td[1]}/${td[0]}`, P + 135, y + 63, F(700, 34), '#fff', 'center'); y += 106;
+  head.forEach(s => { tx(s, R, y + 28, F(700, 38), '#1d2433', 'right', I); y += 56 }); subs.forEach(s => { tx(s, R, y + 20, F(400, 27), mut); y += 40 }); y += 24;
+  const kw = (I - 32) / 3; p.kpis.forEach((k, i) => { const X = R - kw * (i + 1) - 16 * i; box(X, y, kw, 114, '#FAF7EF'); tx(k[0], X + kw - 20, y + 34, F(400, 26), mut); tx(k[1], X + kw - 20, y + 78, F(700, 42), navy) }); y += 130;
+  for (const t of p.tables) {
+    y += 20; tx(t.title, R, y + 30, F(700, 33), navy); y += 64;
+    if (!t.rows.length) { tx(t.none || 'ما في', R, y + RH / 2, F(400, 28), mut); y += RH; continue }
+    const nc = t.cols.length, w0 = nc > 4 ? 330 : nc > 3 ? 400 : 430, cw = (I - w0) / (nc - 1), cx = j => j ? R - w0 - cw * (j - .5) : R - 16;
+    const line = (r, o) => { if (o.bg) { x.fillStyle = o.bg; x.fillRect(P, y, I, RH) } r.forEach((v, j) => tx(v, cx(j), y + RH / 2 + 2, F(o.w || (j === t.red && v !== '0' ? 700 : j ? 400 : 500), o.s || 29), o.c || (j === t.red && v !== '0' ? '#C0392B' : '#1d2433'), j ? 'center' : 'right', (j ? cw : w0) - 22)); if (!o.bg) { x.fillStyle = '#e6e2d6'; x.fillRect(P, y + RH - 1, I, 1) } y += RH };
+    line(t.cols, { bg: navy, c: '#fff', w: 700, s: 27 }); t.rows.forEach(r => line(r, {})); if (t.foot) line(t.foot, { bg: '#F8EBCB', w: 700, c: navy });
+  }
+  y += 30; nts.forEach(s => { tx(s, R, y + 18, F(400, 25), mut); y += 38 });
+  return cv;
+}
+async function stImage(p, b) {
+  b.disabled = true; let bl;
+  try { const cv = await stDraw(p); bl = await new Promise(r => cv.toBlob(r, 'image/png')); if (!bl) throw 0 } catch (e) { toast('ما قدرنا نعمل الصورة. جرّب كمان مرة', true); return } finally { b.disabled = false }
+  const name = p.file.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + ' ' + today() + '.png', f = new File([bl], name, { type: 'image/png' }), url = URL.createObjectURL(bl), sh = !!(navigator.canShare && navigator.canShare({ files: [f] }));
+  modal(`<h3>صورة الكشف</h3><div class="alert gold" style="cursor:default"><span>🔒</span><span>فيها أجرة الطاقم والربح. ما تبعتها للأهل أو للطاقم.</span></div>
+    <div class="btns" style="margin-bottom:10px">${sh ? '<button class="btn gold grow" id="stS">📤 ابعت الصورة</button>' : ''}<a class="btn ${sh ? 'ghost' : 'gold'} grow" id="stD" href="${url}" download="${esc(name)}">⬇️ نزّلها</a></div>
+    <img class="preview" src="${url}" alt="كشف الحساب" style="border:1px solid var(--line)">`, m => { if (sh) m.querySelector('#stS').onclick = () => navigator.share({ files: [f] }).catch(e => { if (!e || e.name !== 'AbortError') toast('ما زبطت المشاركة. نزّل الصورة وابعتها', true) }) });
+}
+async function viewStmt(id) {
+  await screen('getCase', { id }, d => {
+    const p = stOne(d);
+    $('#app').innerHTML = `<div class="row"><button class="btn ghost sm" id="bk">→ رجوع</button><span class="grow"></span><button class="btn gold sm" id="stI">🖼️ اعمله صورة</button></div><h2 style="margin-top:10px">كشف حساب: ${esc(p.name)}</h2>` + stHtml(p);
+    $('#bk').onclick = () => LV > 1 ? up() : up('cases'); $('#stI').onclick = e => stImage(p, e.currentTarget);
+  });
+}
+let ST_ALL = false;
+async function viewStmtAll() {
+  const k = S.k, top = '<div class="row"><button class="btn ghost sm" id="bk">→ رجوع</button><span class="grow"></span><button class="btn gold sm" id="stI" disabled>🖼️ اعمله صورة</button></div><h2 style="margin-top:10px">كشف حسابات الحالات</h2>';
+  const bk = () => { $('#bk').onclick = () => LV > 1 ? up() : up('cases') };
+  $('#app').innerHTML = top + '<div class="empty"><span class="spin"></span><div id="stP" style="margin-top:8px">بنجمع الحسابات…</div></div>'; bk();
+  let rows = [], done = 0;
+  try {
+    // الاستفسار ما إله حساب. والملغية بتدخل بس إذا اندفع عليها إشي
+    const l = JSON.parse((await memFetch('listCases', {})).raw).filter(c => c.status !== 'استفسار' && (c.status !== 'ملغي' || n(c.total) - n(c.remaining) > 0.001));
+    const next = async i => { while (i.v < l.length && k === S.k) { const at = i.v++; rows[at] = stRow(JSON.parse((await memFetch('getCase', { id: l[at].id })).raw)); done++; if (k === S.k && $('#stP')) $('#stP').textContent = `بنجمع الحسابات… ${done} من ${l.length}` } }, i = { v: 0 };
+    await Promise.all([1, 2, 3, 4].map(() => next(i)));
+  } catch (e) { return viewErr(e, k) }   // حالة وحدة ناقصة بتخلّي المجموع غلط، فما بنعرض نص كشف
+  if (k !== S.k) return;
+  const live = r => /شغّال|مؤكد/.test(r.status || '') || r.left > 0.001 || r.sLeft > 0.001;
+  const paint = () => {
+    const r = ST_ALL ? rows : rows.filter(live), p = stFull(r, ST_ALL ? 'كل الحالات' : 'الحالات الحالية');
+    $('#app').innerHTML = top + `<div class="chips"><button class="chip ${ST_ALL ? '' : 'on'}" data-a="">الحالية (${rows.filter(live).length})</button><button class="chip ${ST_ALL ? 'on' : ''}" data-a="1">الكل (${rows.length})</button></div>` + (r.length ? stHtml(p) + '<div class="mut" style="margin:4px 2px">اكبس على أي اسم عشان تشوف كشفه بالتفصيل.</div>' : '<div class="empty">ما في حالات</div>');
+    bk(); $('#stI').disabled = !r.length; $('#stI').onclick = e => stImage(p, e.currentTarget);
+    $('#app').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { ST_ALL = !!b.dataset.a; paint() });
+    $('#app').querySelectorAll('tr[data-c]').forEach(b => b.onclick = () => go('stmt', b.dataset.c));
+  };
+  paint();
 }
 
 /* ============ نموذج الحالة ============ */
@@ -1527,7 +1626,7 @@ function tabSum() {
       <div><span>الدفعة الجاية</span><b style="font-size:15px">${fin.nextDueDate ? fmt(fin.nextDueAmount) + ' — ' + esc(fin.nextDueDate) : '—'}</b></div>
       <div><span>آخر دفعة</span><b style="font-size:15px">${esc(fin.lastPayDate || '—')}</b></div>
       <div><span>ربح المكتب</span><b style="font-size:15px">${fmt(fin.profit)}</b></div></div>
-</div>
+      <button class="btn ghost full" id="stOneB" style="margin-top:10px">🧾 كشف حساب</button></div>
     <div class="card"><dl class="kv">
       <dt>صاحب الطلب</dt><dd>${esc(c.reqName)} ${c.reqRelation ? '(' + esc(c.reqRelation) + ')' : ''} ${c.reqExpat === 'نعم' ? '— مغترب ' + esc(c.reqCountry) : ''}</dd>
       <dt>الرقم</dt><dd><a href="tel:${esc(c.reqPhone)}">${esc(c.reqPhone)}</a> ${c.reqPhone2 ? '— طوارئ: <a href="tel:' + esc(c.reqPhone2) + '">' + esc(c.reqPhone2) + '</a>' : ''}</dd>
@@ -1550,6 +1649,7 @@ function tabSum() {
     <div class="btns" style="margin-top:14px"><button class="btn red sm" id="del">حذف الحالة</button></div>`;
   const ttl = { pay: 'تذكير دفعة', renew: 'عرض تجديد', care: 'اطمئنان', nurse: 'تفاصيل الحالة للممرض', weekly: 'ملخص أسبوعي للأهل (راجعه قبل ما تبعته)', fb: 'رابط التقييم للأهل' };
   $('#tc').querySelectorAll('[data-m]').forEach(b => b.onclick = () => b.dataset.m === 'nurse' ? sendNurse(ttl.nurse) : waMsg(ttl[b.dataset.m], c.reqPhone, MSG[b.dataset.m]()));
+  $('#stOneB').onclick = () => go('stmt', c.id);
   if ($('#toStaff')) $('#toStaff').onclick = e => { e.preventDefault(); go('staffOne', c.staffId) };
   if ($('#vctr')) $('#vctr').onclick = () => viewFile(c.contractLink);
   $('#waMore').onclick = () => { const l = $('#waList'); l.hidden = !l.hidden; $('#waMore').setAttribute('aria-expanded', !l.hidden); $('#waMore').textContent = '💬 رسالة واتساب ' + (l.hidden ? '▾' : '▴') };
